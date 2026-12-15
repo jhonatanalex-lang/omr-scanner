@@ -72,3 +72,41 @@ cd /d "D:\COPIAR ZIPLANE"
 python app_gui.py
 ```
 Permite calificar lotes, generar hojas masivas para imprenta, auditar en alta resolución con doble clic y exportar actas a Excel.
+
+---
+
+## ✅ Avances Recientes (Versión 1.0 — Lista para Producción Local)
+
+### 1. Flujo Guiado en 4 Pasos (`app_gui.py`)
+- **Paso 1 (Reglas y Claves):**
+  - Administración de claves por **Área (`A`–`D`) y Tema (`P`–`U`)** desde Excel/CSV o escaneando Hojas Clave OMR.
+  - **Matriz visual 4×6** de estado por Área/Tema y vista previa de las 80 respuestas (`Q01:A ...`).
+  - **Visor de Auditoría para Veedores (`open_selected_key_omr_auditor`):** aparece cuando la clave proviene de PDF/imagen OMR, con **zoom**, **rotación de 90° (`↺ -90°` / `↻ +90°`)**, ajuste automático al ancho y comparación lado a lado con las 80 respuestas reconocidas.
+- **Paso 2 (Padrón Oficial):**
+  - Soporte de Excel y CSV (`UTF-8` y `Windows-1252` con `Ñ` y tildes, separador `;` o `,`).
+  - Validación estricta por `codigo_carrera` contra `unsaac_schools.json` (51 escuelas activas).
+  - **Vista previa obligatoria** antes de guardar: detecta DNIs duplicados, códigos inválidos y 2.ª opción de distinta Área.
+- **Paso 3 (Cuadro de Vacantes):**
+  - Plantilla precargada con las 51 escuelas activas.
+  - **Nota mínima reglamentaria (`9.0`) incrustada en código** (`batch_processor.py`), sin requerir columna manual en el Excel.
+- **Paso 4 (Escaneo por Tandas y Resultados):**
+  - **Modal Gestor de PDFs (`open_pdf_queue_modal`):** cola multi-archivo, conteo de páginas, vista previa de página 1 y barra inferior fija.
+  - Procesamiento acumulado por tandas, **Buscador/Filtro modal**, **Incidencias de escaneo**, **Bitácora legal (`audit_log`)**, **Detector psicométrico de claves erróneas** y **Exportación Excel multipestaña** (Resultados por Área, 1.ª/2.ª Opción, Arrastre, NSP, Auditoría e Incidencias).
+
+---
+
+## 🚀 Roadmap Futuro: Servidor Institucional (`omr.unsaac.edu.pe`)
+
+### Versión 2.0 — Servicio Web / API para Docentes
+- **Objetivo:** Exponer el motor (`omr_core.py`) como **API REST (FastAPI)** en el servidor del campus para que los docentes califiquen exámenes desde **Web (PWA)** o **APK Android** (cámara o PDF) definiendo sus propias claves y pesos.
+- **Stack recomendado:** `FastAPI` + `OpenCV` + `PyMuPDF` + `pyzbar` + `Redis/Celery` (cola para PDFs) + `PostgreSQL` + `Nginx (HTTPS)`, empaquetado en **Docker Compose**.
+
+### Versión 3.0 — Admisión Distribuida (Sede Central + Filiales)
+- **Objetivo:** Reutilizar la misma API y servidor bajo una ruta/módulo protegido (ej. `omr.unsaac.edu.pe/admision`), con **roles por sede**:
+  - Operadores de filiales suben únicamente sus tandas de PDFs escaneados.
+  - La Comisión Central en Cusco consolida todas las sedes, carga claves oficiales, audita incidencias, califica en bloque y publica resultados.
+
+### Requerimientos Solicitados a RCU (Infraestructura)
+- **SO:** Ubuntu Server 22.04 / 24.04 LTS.
+- **Recursos:** 8 vCPU, 16 GB RAM, 150 GB SSD (piloto mínimo: 4 vCPU, 8 GB RAM, 60 GB SSD). **No requiere GPU.**
+- **Red y Despliegue:** Subdominio `omr.unsaac.edu.pe` con SSL (puertos `80`/`443`, o puerto interno detrás de Nginx institucional), **Docker + Docker Compose**, y actualización vía **SSH/SFTP** (o paquete Docker `.tar` cerrado si el servidor no tiene acceso a GitHub).

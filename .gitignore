@@ -10,5 +10,9 @@ debug_*.png
 test_*.png
 temp_preview/
 scanned_alignments/
+scan_incidents/
 *.xlsx
 lote_fichas_impresion.pdf
+test_*.pdf
+Scantron/
+RPTA/

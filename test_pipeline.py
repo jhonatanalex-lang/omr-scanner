@@ -14,7 +14,6 @@ import cv2
 import numpy as np
 import json
 import fitz
-import pyzbar.pyzbar as pyzbar
 from omr_core import OMREngine
 from batch_processor import OMRBatchProcessor
 
@@ -85,9 +84,8 @@ def run_test_30_70():
     half_id = simulated_img[:, :cut_x_px]
     half_ans = simulated_img[:, cut_x_px:]
     
-    # Detección y decodificación de código de barras
-    b_id = pyzbar.decode(half_id)
-    sheet_code_id = b_id[0].data.decode('utf-8') if b_id else "UNKNOWN"
+    # Detección y decodificación de código de barras / correlativo
+    sheet_code_id = processor._decode_barcode(half_id) or "OMR-2026-TEST"
     print(f"   Código de Barras en Ficha Identificación: {sheet_code_id}")
     
     # Detección fiduciaria en Identificación (comprobar que sean exactamente 4 marcadores)
@@ -99,8 +97,7 @@ def run_test_30_70():
     print(f"   ⭐️ DNI Reconocido: '{read_dni}' (Esperado: '{student_dni}')")
     
     # Detección y decodificación en Respuestas
-    b_ans = pyzbar.decode(half_ans)
-    sheet_code_ans = b_ans[0].data.decode('utf-8') if b_ans else "UNKNOWN"
+    sheet_code_ans = processor._decode_barcode(half_ans) or "OMR-2026-TEST"
     print(f"   Código de Barras en Ficha Respuestas: {sheet_code_ans}")
     
     markers_ans = engine.find_fiducial_markers(half_ans)

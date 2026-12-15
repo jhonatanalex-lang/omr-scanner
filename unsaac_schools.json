@@ -1,0 +1,524 @@
+[
+  {
+    "codigo_carrera": "101",
+    "nombre": "ARQUITECTURA",
+    "siglas": "AT",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "115",
+    "nombre": "INGENIERIA EN INDUSTRIAS ALIMENTARIAS (SEDE QUILLABAMBA)",
+    "siglas": "II",
+    "area": "A",
+    "filial": "QUILLABAMBA",
+    "is_hidden": true,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "102",
+    "nombre": "INGENIERIA ELECTRICA",
+    "siglas": "EI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 1
+  },
+  {
+    "codigo_carrera": "103",
+    "nombre": "INGENIERIA GEOLOGICA",
+    "siglas": "GI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 2
+  },
+  {
+    "codigo_carrera": "104",
+    "nombre": "INGENIERIA METALURGICA",
+    "siglas": "MT",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 3
+  },
+  {
+    "codigo_carrera": "105",
+    "nombre": "INGENIERIA DE MINAS",
+    "siglas": "MI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 4
+  },
+  {
+    "codigo_carrera": "106",
+    "nombre": "INGENIERIA MECANICA",
+    "siglas": "MC",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 5
+  },
+  {
+    "codigo_carrera": "107",
+    "nombre": "INGENIERIA QUIMICA",
+    "siglas": "QI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 6
+  },
+  {
+    "codigo_carrera": "108",
+    "nombre": "INGENIERIA CIVIL",
+    "siglas": "CI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 7
+  },
+  {
+    "codigo_carrera": "109",
+    "nombre": "QUIMICA",
+    "siglas": "QM",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 8
+  },
+  {
+    "codigo_carrera": "110",
+    "nombre": "FISICA",
+    "siglas": "FI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 9
+  },
+  {
+    "codigo_carrera": "111",
+    "nombre": "MATEMATICA",
+    "siglas": "ME",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 10
+  },
+  {
+    "codigo_carrera": "112",
+    "nombre": "INGENIERIA INFORMATICA Y DE SISTEMAS",
+    "siglas": "IN",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 11
+  },
+  {
+    "codigo_carrera": "117",
+    "nombre": "MATEMATICA CON MENCION EN ESTADISTICA",
+    "siglas": "MK",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 11
+  },
+  {
+    "codigo_carrera": "113",
+    "nombre": "INGENIERIA AGROINDUSTRIAL (SEDE SICUANI)",
+    "siglas": "IA",
+    "area": "A",
+    "filial": "SICUANI",
+    "is_hidden": false,
+    "orden": 12
+  },
+  {
+    "codigo_carrera": "114",
+    "nombre": "INGENIERIA ELECTRONICA",
+    "siglas": "LI",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 13
+  },
+  {
+    "codigo_carrera": "116",
+    "nombre": "INGENIERIA PETROQUIMICA",
+    "siglas": "PQ",
+    "area": "A",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 14
+  },
+  {
+    "codigo_carrera": "201",
+    "nombre": "AGRONOMIA",
+    "siglas": "AO",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "212",
+    "nombre": "INGENIERIA EN INDUSTRIAS ALIMENTARIAS (SEDE QUILLABAMBA)",
+    "siglas": "II",
+    "area": "B",
+    "filial": "QUILLABAMBA",
+    "is_hidden": true,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "213",
+    "nombre": "AGROECOLOGIA Y DESARROLLO RURAL(SEDE VILCABAMBA)",
+    "siglas": "TA",
+    "area": "B",
+    "filial": "VILCABAMBA",
+    "is_hidden": true,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "217",
+    "nombre": "INGENIERIA DEL MEDIO AMBIENTE Y RECURSOS NATURALES (SEDE CURAHUASI)",
+    "siglas": "RN",
+    "area": "B",
+    "filial": "CURAHUASI",
+    "is_hidden": true,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "202",
+    "nombre": "BIOLOGIA",
+    "siglas": "BI",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 1
+  },
+  {
+    "codigo_carrera": "203",
+    "nombre": "ENFERMERIA",
+    "siglas": "EN",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 2
+  },
+  {
+    "codigo_carrera": "204",
+    "nombre": "FARMACIA Y BIOQUIMICA",
+    "siglas": "QF",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 3
+  },
+  {
+    "codigo_carrera": "205",
+    "nombre": "MEDICINA HUMANA",
+    "siglas": "MD",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 4
+  },
+  {
+    "codigo_carrera": "209",
+    "nombre": "ODONTOLOGIA",
+    "siglas": "OD",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 5
+  },
+  {
+    "codigo_carrera": "211",
+    "nombre": "OBSTETRICIA (SEDE ANDAHUAYLAS)",
+    "siglas": "OS",
+    "area": "B",
+    "filial": "ANDAHUAYLAS",
+    "is_hidden": false,
+    "orden": 6
+  },
+  {
+    "codigo_carrera": "215",
+    "nombre": "MEDICINA VETERINARIA (SEDE SICUANI)",
+    "siglas": "VS",
+    "area": "B",
+    "filial": "SICUANI",
+    "is_hidden": false,
+    "orden": 7
+  },
+  {
+    "codigo_carrera": "216",
+    "nombre": "MEDICINA VETERINARIA (SEDE ESPINAR)",
+    "siglas": "VE",
+    "area": "B",
+    "filial": "ESPINAR",
+    "is_hidden": false,
+    "orden": 8
+  },
+  {
+    "codigo_carrera": "206",
+    "nombre": "ZOOTECNIA",
+    "siglas": "ZO",
+    "area": "B",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 9
+  },
+  {
+    "codigo_carrera": "208",
+    "nombre": "INGENIERIA FORESTAL (SEDE PUERTO MALDONADO)",
+    "siglas": "FO",
+    "area": "B",
+    "filial": "PUERTO MALDONADO",
+    "is_hidden": false,
+    "orden": 10
+  },
+  {
+    "codigo_carrera": "210",
+    "nombre": "INGENIERIA AGROPECUARIA (SEDE ANDAHUAYLAS)",
+    "siglas": "IR",
+    "area": "B",
+    "filial": "ANDAHUAYLAS",
+    "is_hidden": false,
+    "orden": 11
+  },
+  {
+    "codigo_carrera": "214",
+    "nombre": "INGENIERIA AGROPECUARIA (SEDE SANTO TOMAS)",
+    "siglas": "IC",
+    "area": "B",
+    "filial": "SANTO TOMAS",
+    "is_hidden": false,
+    "orden": 12
+  },
+  {
+    "codigo_carrera": "301",
+    "nombre": "CIENCIAS ADMINISTRATIVAS",
+    "siglas": "AE",
+    "area": "C",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "302",
+    "nombre": "CONTABILIDAD",
+    "siglas": "CO",
+    "area": "C",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "303",
+    "nombre": "ECONOMIA",
+    "siglas": "EO",
+    "area": "C",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "304",
+    "nombre": "TURISMO",
+    "siglas": "TU",
+    "area": "C",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "305",
+    "nombre": "ECOTURISMO (SEDE QUILLABAMBA)",
+    "siglas": "ET",
+    "area": "C",
+    "filial": "QUILLABAMBA",
+    "is_hidden": true,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "401",
+    "nombre": "ANTROPOLOGIA",
+    "siglas": "AN",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 0
+  },
+  {
+    "codigo_carrera": "402",
+    "nombre": "ARQUEOLOGIA",
+    "siglas": "AQ",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 1
+  },
+  {
+    "codigo_carrera": "403",
+    "nombre": "DERECHO",
+    "siglas": "DR",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 2
+  },
+  {
+    "codigo_carrera": "404",
+    "nombre": "HISTORIA",
+    "siglas": "HI",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 3
+  },
+  {
+    "codigo_carrera": "405",
+    "nombre": "CIENCIAS DE LA COMUNICACION",
+    "siglas": "CC",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 4
+  },
+  {
+    "codigo_carrera": "409",
+    "nombre": "PSICOLOGIA",
+    "siglas": "PS",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 5
+  },
+  {
+    "codigo_carrera": "421",
+    "nombre": "FILOSOFIA",
+    "siglas": "FL",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 6
+  },
+  {
+    "codigo_carrera": "410",
+    "nombre": "EDUCACION (Matemática y Fisica)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 7
+  },
+  {
+    "codigo_carrera": "411",
+    "nombre": "EDUCACION (Ciencias Naturales)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 8
+  },
+  {
+    "codigo_carrera": "412",
+    "nombre": "EDUCACION (Lengua y Literatura)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 9
+  },
+  {
+    "codigo_carrera": "414",
+    "nombre": "EDUCACION (Educación Física)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 10
+  },
+  {
+    "codigo_carrera": "413",
+    "nombre": "EDUCACION (Ciencias Sociales)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 11
+  },
+  {
+    "codigo_carrera": "415",
+    "nombre": "EDUCACION (Educación Primaria)",
+    "siglas": "EU",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": false,
+    "orden": 12
+  },
+  {
+    "codigo_carrera": "416",
+    "nombre": "EDUCACIÓN - Educación Primaria (Canas)",
+    "siglas": "EY",
+    "area": "D",
+    "filial": "CANAS",
+    "is_hidden": false,
+    "orden": 13
+  },
+  {
+    "codigo_carrera": "417",
+    "nombre": "EDUCACIÓN - Educación Inicial (Canas)",
+    "siglas": "EY",
+    "area": "D",
+    "filial": "CANAS",
+    "is_hidden": false,
+    "orden": 14
+  },
+  {
+    "codigo_carrera": "418",
+    "nombre": "EDUCACIÓN - Matemática y Física (Espinar)",
+    "siglas": "EE",
+    "area": "D",
+    "filial": "ESPINAR",
+    "is_hidden": false,
+    "orden": 15
+  },
+  {
+    "codigo_carrera": "419",
+    "nombre": "EDUCACIÓN - Ciencias Naturales (Espinar)",
+    "siglas": "EE",
+    "area": "D",
+    "filial": "ESPINAR",
+    "is_hidden": false,
+    "orden": 16
+  },
+  {
+    "codigo_carrera": "420",
+    "nombre": "EDUCACIÓN - Educación Primaria (Espinar)",
+    "siglas": "EE",
+    "area": "D",
+    "filial": "ESPINAR",
+    "is_hidden": false,
+    "orden": 17
+  },
+  {
+    "codigo_carrera": "408",
+    "nombre": "EDUCACION (SEDE CANAS)",
+    "siglas": "EY",
+    "area": "D",
+    "filial": "CUSCO",
+    "is_hidden": true,
+    "orden": 18
+  },
+  {
+    "codigo_carrera": "407",
+    "nombre": "EDUCACION (SEDE ESPINAR)",
+    "siglas": "EE",
+    "area": "D",
+    "filial": "ESPINAR",
+    "is_hidden": true,
+    "orden": 19
+  }
+]
