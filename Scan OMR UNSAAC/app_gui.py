@@ -3348,11 +3348,15 @@ class OMRApp:
                             status_lbl.config(text="Descarga completa. Cerrando para actualizar automáticamente...")
                             self.root.update_idletasks()
                             launch_installer(exe_path, silent=True, current_pid=os.getpid())
-                            try:
-                                dlg.destroy()
-                                self.root.destroy()
-                            finally:
-                                os._exit(0)
+
+                            def _exit_now():
+                                try:
+                                    dlg.destroy()
+                                    self.root.destroy()
+                                finally:
+                                    os._exit(0)
+
+                            self.root.after(200, _exit_now)
 
                         self.root.after(0, _finish)
                     except Exception as exc:

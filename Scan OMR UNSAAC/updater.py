@@ -193,51 +193,63 @@ def download_installer(
 
 def launch_installer(installer_path: str, silent: bool = True, current_pid: Optional[int] = None) -> None:
     """
-    Ejecuta el instalador descargado en un proceso totalmente desacoplado.
+    Ejecuta el instalador descargado en un proceso totalmente independiente.
     En Windows con silent=True:
-      1. Lanza un pequeño script auxiliar (.cmd) sin ventana visible que espera a que el
-         proceso actual (current_pid) termine y libere todas las DLLs (python311.dll, cv2, etc.).
-      2. Ejecuta Inno Setup en modo /SILENT (solo barra de progreso, cero clics) con
-         /FORCECLOSEAPPLICATIONS y log de diagnóstico.
-      3. Al concluir, Inno Setup vuelve a abrir automáticamente la nueva versión de Scan OMR UNSAAC.
+      1. Genera un pequeño script PowerShell (run_update.ps1) oculto que espera con
+         Wait-Process a que la app actual (current_pid) termine y libere todas las DLLs.
+      2. Ejecuta Inno Setup con Start-Process en modo /SILENT (barra de progreso breve,
+         cero clics) y /LOG de diagnóstico.
+      3. Al finalizar, Inno Setup abre automáticamente la nueva versión de Scan OMR UNSAAC.
     """
     if not os.path.exists(installer_path):
         raise FileNotFoundError(f"Instalador no encontrado: {installer_path}")
     if os.name == "nt":
         if silent:
             pid = int(current_pid or os.getpid())
-            upd_dir = os.path.dirname(os.path.abspath(installer_path))
+            abs_installer = os.path.abspath(installer_path)
+            upd_dir = os.path.dirname(abs_installer)
             os.makedirs(upd_dir, exist_ok=True)
             log_path = os.path.join(upd_dir, "inno_update.log")
-            bat_path = os.path.join(upd_dir, "run_update.cmd")
+            launcher_log = os.path.join(upd_dir, "launcher.log")
+            ps1_path = os.path.join(upd_dir, "run_update.ps1")
 
-            bat_content = (
-                "@echo off\r\n"
-                "setlocal\r\n"
-                f"set TARGET_PID={pid}\r\n"
-                "set /a TRIES=0\r\n"
-                ":waitloop\r\n"
-                "tasklist /FI \"PID eq %TARGET_PID%\" 2>nul | find /I \"%TARGET_PID%\" >nul\r\n"
-                "if %ERRORLEVEL%==0 (\r\n"
-                "    set /a TRIES+=1\r\n"
-                "    if %TRIES% LSS 20 (\r\n"
-                "        timeout /t 1 /nobreak >nul\r\n"
-                "        goto waitloop\r\n"
-                "    )\r\n"
-                ")\r\n"
-                "timeout /t 1 /nobreak >nul\r\n"
-                f"\"{installer_path}\" /SILENT /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /SUPPRESSMSGBOXES /SP- /LOG=\"{log_path}\"\r\n"
+            def _ps_escape(val: str) -> str:
+                return val.replace("'", "''")
+
+            ps1_content = (
+                "$ErrorActionPreference = 'Continue'\n"
+                f"$launcherLog = '{_ps_escape(launcher_log)}'\n"
+                f"$installer = '{_ps_escape(abs_installer)}'\n"
+                f"$innoLog = '{_ps_escape(log_path)}'\n"
+                f"'[1] Esperando cierre de PID {pid}...' | Out-File -FilePath $launcherLog -Encoding utf8\n"
+                f"Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue\n"
+                "Start-Sleep -Seconds 1\n"
+                "'[2] Iniciando instalador silencioso...' | Out-File -FilePath $launcherLog -Append -Encoding utf8\n"
+                "$argList = @('/SILENT', '/NORESTART', '/CLOSEAPPLICATIONS', '/FORCECLOSEAPPLICATIONS', '/SUPPRESSMSGBOXES', '/SP-', \"/LOG=`\"$innoLog`\"\")\n"
+                "Start-Process -FilePath $installer -ArgumentList $argList\n"
+                "'[3] Instalador lanzado correctamente.' | Out-File -FilePath $launcherLog -Append -Encoding utf8\n"
             )
-            with open(bat_path, "w", encoding="utf-8") as fh:
-                fh.write(bat_content)
+            with open(ps1_path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(ps1_content)
 
             flags = (
                 getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                | getattr(subprocess, "DETACHED_PROCESS", 0)
                 | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             )
             subprocess.Popen(
-                ["cmd.exe", "/c", bat_path],
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    ps1_path,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 creationflags=flags,
                 close_fds=True,
             )
