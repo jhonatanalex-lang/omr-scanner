@@ -37,13 +37,9 @@ class OMRApp:
         
         self.processor = OMRBatchProcessor(db_path="omr_production.db")
         saved_keys = self.processor.load_answer_keys()
-        if saved_keys:
-            self.multitheme_keys = saved_keys
-            self.teacher_key = saved_keys
-            self.using_sample_keys = False
-        else:
-            self.load_sample_key() # Cargar claves multitema de ejemplo si no hay guardadas
-            self.using_sample_keys = True
+        self.multitheme_keys = saved_keys if saved_keys else {}
+        self.teacher_key = self.multitheme_keys
+        self.using_sample_keys = False
         self.setup_ui()
         # Verificar actualizaciones en segundo plano sin bloquear el arranque (tolerante a modo offline)
         self.root.after(1500, lambda: self.check_updates_async(silent_if_latest=True))
@@ -132,6 +128,40 @@ class OMRApp:
             pady=3,
         )
         self.version_badge_lbl.pack(side=tk.LEFT, padx=(0, 8))
+
+        self.open_data_btn = tk.Button(
+            header_right,
+            text="📂 Datos",
+            command=self.open_data_folder_action,
+            bg="#1E3A5F",
+            fg="#FFFFFF",
+            activebackground="#2563EB",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            bd=0,
+            padx=9,
+            pady=4,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        )
+        self.open_data_btn.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.new_exam_btn = tk.Button(
+            header_right,
+            text="🧹 Nuevo Examen",
+            command=self.reset_all_exam_action,
+            bg="#991B1B",
+            fg="#FFFFFF",
+            activebackground="#B91C1C",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            bd=0,
+            padx=9,
+            pady=4,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        )
+        self.new_exam_btn.pack(side=tk.LEFT, padx=(0, 6))
 
         self.update_btn = tk.Button(
             header_right,
@@ -250,6 +280,16 @@ class OMRApp:
         self._refresh_key_status_label()
         self._refresh_roster_status_label()
         self._refresh_vacancies_status_label()
+        # Restaurar automáticamente los resultados guardados del último examen en Paso 4
+        saved_results = self.processor.load_saved_results()
+        if saved_results:
+            self._update_table(saved_results, show_incident_alert=False)
+        else:
+            self.last_results = []
+            inc_count = len(self.processor.get_scan_incidents())
+            audit_count = len(self.processor.get_audit_log())
+            self.incidents_btn.config(text=f"⚠️ Incidencias de Escaneo ({inc_count})")
+            self.audit_log_btn.config(text=f"📜 Bitácora Cambios ({audit_count})")
         self._go_to_step(1)
 
     def _build_step1_frame(self, frame):
@@ -1189,21 +1229,10 @@ class OMRApp:
         except Exception as e:
             messagebox.showerror("Error al Recalcular", str(e))
 
-    def load_sample_key(self):
-        # Generar claves multitema de ejemplo para Áreas A, B, C, D y Temas P..U
-        opts = ['A', 'B', 'C', 'D', 'E']
-        self.multitheme_keys = {}
-        for a_idx, area in enumerate(['A', 'B', 'C', 'D']):
-            self.multitheme_keys[area] = {}
-            for t_idx, t in enumerate(['P', 'Q', 'R', 'S', 'T', 'U']):
-                self.multitheme_keys[area][t] = {
-                    f"Q{i:02d}": opts[(i - 1 + a_idx + t_idx) % 5] for i in range(1, 81)
-                }
-        self.teacher_key = self.multitheme_keys
-
     def open_multitheme_dialog(self):
-        if not hasattr(self, "multitheme_keys"):
-            self.load_sample_key()
+        if not hasattr(self, "multitheme_keys") or self.multitheme_keys is None:
+            self.multitheme_keys = {}
+            self.teacher_key = self.multitheme_keys
 
         dialog = tk.Toplevel(self.root)
         dialog.title("Administrador de Claves por Área (A-D) y Tema (P-U)")
@@ -1582,17 +1611,13 @@ class OMRApp:
             return
 
         if not hasattr(self, "teacher_key") or not self.teacher_key:
-            self.load_sample_key()
-
-        if getattr(self, "using_sample_keys", False):
-            if not messagebox.askyesno(
-                "Claves de Ejemplo Activas (Paso 1)",
-                "Actualmente estás usando claves de ejemplo.\n"
-                "¿Deseas continuar de todos modos o volver al Paso 1 para cargar claves reales?\n\n"
-                "(Sí = continuar con ejemplo / No = ir al Paso 1)"
-            ):
-                self._go_to_step(1)
-                return
+            messagebox.showwarning(
+                "Sin Claves de Respuesta (Paso 1)",
+                "No hay claves de respuesta cargadas.\n\n"
+                "Ve al Paso 1 para importar claves desde Excel/CSV o escanear Hojas Clave OMR antes de calificar."
+            )
+            self._go_to_step(1)
+            return
 
         if self._get_batch_area_code() == "AUTO" and self.processor.get_applicants_count() == 0:
             if not messagebox.askyesno(
@@ -2336,6 +2361,78 @@ class OMRApp:
                 self.root.after(0, lambda: self.gen_status_lbl.config(text="Listo."))
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    # =========================================================================
+    # GESTIÓN DE SESIÓN: CARPETA DE DATOS Y NUEVO EXAMEN (LIMPIAR TODO)
+    # =========================================================================
+    def open_data_folder_action(self):
+        """Abre en el Explorador la carpeta donde se guardan omr_production.db y backups/."""
+        data_dir = os.path.dirname(os.path.abspath(self.processor.db_path))
+        os.makedirs(data_dir, exist_ok=True)
+        try:
+            if os.name == "nt":
+                os.startfile(data_dir)
+            else:
+                webbrowser.open(f"file://{data_dir}")
+        except Exception as exc:
+            messagebox.showinfo("Carpeta de Datos", f"Ubicación de la base de datos:\n{data_dir}\n\n({exc})")
+
+    def reset_all_exam_action(self):
+        """Limpia por completo el examen actual (con respaldo automático previo y doble confirmación)."""
+        if not messagebox.askyesno(
+            "Iniciar Nuevo Examen (Limpiar Todo)",
+            "Esta acción borrará TODOS los datos del examen actual:\n"
+            "• Claves de respuesta cargadas\n"
+            "• Padrón oficial de postulantes\n"
+            "• Cuadro de vacantes\n"
+            "• Fichas escaneadas, resultados, incidencias y bitácora\n\n"
+            "Antes de borrar, se guardará un respaldo automático en la carpeta 'backups/'.\n\n"
+            "¿Deseas continuar?"
+        ):
+            return
+
+        if not messagebox.askyesno(
+            "Confirmación Final",
+            "CONFIRMACIÓN FINAL:\n"
+            "El sistema quedará completamente en blanco para iniciar un nuevo examen.\n\n"
+            "¿Confirmas limpiar todo ahora?"
+        ):
+            return
+
+        try:
+            backup_path = self.processor.reset_all_exam_data(create_backup=True)
+            self.multitheme_keys = {}
+            self.teacher_key = self.multitheme_keys
+            self.using_sample_keys = False
+            self.key_omr_sources = {}
+            self.last_results = []
+            self.file_path_var.set("")
+            if hasattr(self, "pdf_queue_paths"):
+                self.pdf_queue_paths = []
+            if hasattr(self, "progress_bar"):
+                self.progress_bar["value"] = 0
+            if hasattr(self, "tree"):
+                for item in self.tree.get_children():
+                    self.tree.delete(item)
+            if hasattr(self, "incidents_btn"):
+                self.incidents_btn.config(text="⚠️ Incidencias de Escaneo (0)")
+            if hasattr(self, "audit_log_btn"):
+                self.audit_log_btn.config(text="📜 Bitácora Cambios (0)")
+            if hasattr(self, "status_lbl"):
+                self.status_lbl.config(text="Sistema en blanco. Listo para iniciar un nuevo examen.")
+
+            self._refresh_key_status_label()
+            self._refresh_roster_status_label()
+            self._refresh_vacancies_status_label()
+            self._go_to_step(1)
+
+            backup_msg = f"\n\nRespaldo guardado en:\n{backup_path}" if backup_path else ""
+            messagebox.showinfo(
+                "Nuevo Examen Listo",
+                f"Se limpiaron todos los datos. El sistema quedó completamente en blanco.{backup_msg}"
+            )
+        except Exception as exc:
+            messagebox.showerror("Error al Limpiar", f"No se pudo completar la limpieza:\n{exc}")
 
     # =========================================================================
     # AUTO-ACTUALIZADOR VIA GITHUB RELEASES

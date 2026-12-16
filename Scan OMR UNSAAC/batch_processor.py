@@ -10,7 +10,9 @@ import sqlite3
 import json
 import os
 import re
+import shutil
 import unicodedata
+from datetime import datetime
 import fitz # PyMuPDF
 import cv2
 import numpy as np
@@ -271,6 +273,85 @@ class OMRBatchProcessor:
         conn.commit()
         conn.close()
         print("🧹 Base de datos de lote reiniciada (padrón y claves conservados).")
+
+    def reset_all_exam_data(self, create_backup=True):
+        """
+        Reinicia por completo el sistema para iniciar un nuevo examen desde cero:
+        crea un respaldo automático en backups/ antes de limpiar Claves, Padrón,
+        Vacantes, Lote, Resultados, Incidencias, Bitácora y recortes temporales.
+        """
+        backup_path = None
+        if create_backup and self.db_path and os.path.exists(self.db_path) and os.path.getsize(self.db_path) > 0:
+            db_dir = os.path.dirname(os.path.abspath(self.db_path))
+            backups_dir = os.path.join(db_dir, "backups")
+            os.makedirs(backups_dir, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_path = os.path.join(backups_dir, f"omr_backup_{stamp}.db")
+            shutil.copy2(self.db_path, backup_path)
+
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        for tbl in (
+            "identification_sheets",
+            "answer_sheets",
+            "graded_results",
+            "scan_incidents",
+            "audit_log",
+            "answer_keys",
+            "applicants",
+            "vacancies",
+        ):
+            cur.execute(f"DELETE FROM {tbl}")
+        conn.commit()
+        conn.close()
+
+        for folder in ("scanned_alignments", "scan_incidents", "temp_preview"):
+            if os.path.isdir(folder):
+                shutil.rmtree(folder, ignore_errors=True)
+
+        print("🧹 Examen completo reiniciado desde cero (Claves, Padrón, Vacantes y Lote limpiados).")
+        return backup_path
+
+    def load_saved_results(self):
+        """Recupera los resultados ya calificados y guardados en SQLite para restaurar la sesión al abrir."""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT sheet_code, student_id, student_name, career, career_code,
+                   career_2, career_code_2, area, applicant_status, theme,
+                   sync_status, correct_count, incorrect_count, blank_count,
+                   multiple_count, raw_score, final_score, admission_result,
+                   source_info, status
+            FROM graded_results
+            ORDER BY final_score DESC, raw_score DESC, sheet_code ASC
+        """)
+        rows = cur.fetchall()
+        conn.close()
+        results = []
+        for r in rows:
+            results.append({
+                "sheet_code": r[0] or "",
+                "student_id": r[1] or "",
+                "student_name": r[2] or "",
+                "career": r[3] or "",
+                "career_code": r[4] or "",
+                "career_2": r[5] or "",
+                "career_code_2": r[6] or "",
+                "area": r[7] or "",
+                "applicant_status": r[8] or "",
+                "theme": r[9] or "N/A",
+                "sync_status": r[10] or "SIN_TIRA",
+                "correct": int(r[11] or 0),
+                "incorrect": int(r[12] or 0),
+                "blank": int(r[13] or 0),
+                "multiple": int(r[14] or 0),
+                "raw_score": float(r[15] or 0.0),
+                "final_score": float(r[16] or 0.0),
+                "admission_result": r[17] or "",
+                "source_info": r[18] or "",
+                "status": r[19] or "",
+            })
+        return results
 
     # ------------------------------------------------------------------
     # GESTIÓN DE CLAVES POR ÁREA (A, B, C, D) Y TEMA (P, Q, R, S, T, U)
