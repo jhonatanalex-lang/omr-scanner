@@ -16,3 +16,5 @@ lote_fichas_impresion.pdf
 test_*.pdf
 Scantron/
 RPTA/
+Scan OMR UNSAAC/dist/*
+!Scan OMR UNSAAC/dist/.gitkeep

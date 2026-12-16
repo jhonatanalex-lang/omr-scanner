@@ -14,10 +14,17 @@ Test Automatizado de Seguridad Antifraude por Tiras Binarias Ópticas:
 """
 
 import os
+import sys
 import json
 import sqlite3
 import cv2
 import numpy as np
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
+os.chdir(APP_ROOT)
+
 from generate_batch_sheets import generate_mass_omr_sheets
 from batch_processor import OMRBatchProcessor
 from omr_core import OMREngine

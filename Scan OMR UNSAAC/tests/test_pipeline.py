@@ -10,10 +10,18 @@ Test de Integración para Ficha Oficial Optimizada (30/70):
   5. Calificación y generación de reporte.
 """
 
+import os
+import sys
 import cv2
 import numpy as np
 import json
 import fitz
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
+os.chdir(APP_ROOT)
+
 from omr_core import OMREngine
 from batch_processor import OMRBatchProcessor
 

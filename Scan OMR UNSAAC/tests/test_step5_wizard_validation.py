@@ -1,4 +1,10 @@
 import os
+import sys
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
+os.chdir(APP_ROOT)
 
 from batch_processor import OMRBatchProcessor
 from generate_batch_sheets import generate_mass_omr_sheets
