@@ -14,7 +14,7 @@ Pestañas:
 """
 
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog
 import threading
 import os
 import json
@@ -23,25 +23,56 @@ import cv2
 import numpy as np
 from batch_processor import OMRBatchProcessor
 from generate_batch_sheets import generate_mass_omr_sheets
-from version import APP_NAME, APP_VERSION, get_data_dir, is_frozen
+from version import APP_NAME, APP_VERSION, get_data_dir, get_resource_path, is_frozen
 from updater import check_for_updates, download_installer, launch_installer
 from win_dnd import enable_file_drop
+from ui_notifications import (
+    ModernMessageBox,
+    SplashScreen,
+    ToastManager,
+    center_window,
+    load_resized_logo,
+)
+
+messagebox = ModernMessageBox()
 
 class OMRApp:
-    def __init__(self, root):
+    def __init__(self, root, splash=None):
         self.root = root
+        messagebox.default_parent = root
+        self.toast = ToastManager(root)
+
         if is_frozen():
             os.chdir(get_data_dir())
-        self.root.title(f"{APP_NAME} v{APP_VERSION} - Calificador de Fichas Oficiales (30/70)")
-        self.root.geometry("1150x700")
-        self.root.minsize(900, 600)
-        
+        self.root.title(f"{APP_NAME} v{APP_VERSION} — Admisión UNSAAC")
+        self.root.geometry("1180x720")
+        self.root.minsize(920, 620)
+
+        # Ícono oficial UNSAAC en barra de título y barra de tareas
+        self._window_icon_img = load_resized_logo(get_resource_path("unsaac_logo.png"), size=(64, 64))
+        if self._window_icon_img is not None:
+            try:
+                self.root.iconphoto(True, self._window_icon_img)
+            except Exception:
+                pass
+
+        if splash:
+            splash.set_progress(25, "Iniciando motor óptico y catálogo UNSAAC...")
         self.processor = OMRBatchProcessor(db_path="omr_production.db")
+
+        if splash:
+            splash.set_progress(55, "Conectando base de datos y restaurando claves...")
         saved_keys = self.processor.load_answer_keys()
         self.multitheme_keys = saved_keys if saved_keys else {}
         self.teacher_key = self.multitheme_keys
         self.using_sample_keys = False
+
+        if splash:
+            splash.set_progress(80, "Construyendo interfaz de trabajo...")
         self.setup_ui()
+
+        if splash:
+            splash.set_progress(100, "¡Sistema listo!")
         # Verificar actualizaciones en segundo plano sin bloquear el arranque (tolerante a modo offline)
         self.root.after(1500, lambda: self.check_updates_async(silent_if_latest=True))
 
@@ -96,25 +127,33 @@ class OMRApp:
         style.map("Treeview.Heading", background=[("active", "#E2E8F0")])
         style.map("Treeview", background=[("selected", "#DBEAFE")], foreground=[("selected", "#1E3A8A")])
 
-        # Header banner
-        header = tk.Frame(self.root, bg=self.colors["navy"], height=64)
+        # Header banner institucional UNSAAC
+        header = tk.Frame(self.root, bg=self.colors["navy"], height=66)
         header.pack(fill=tk.X, side=tk.TOP)
         header_inner = tk.Frame(header, bg=self.colors["navy"])
-        header_inner.pack(fill=tk.X, padx=20, pady=10)
+        header_inner.pack(fill=tk.X, padx=20, pady=9)
+        tk.Frame(header, bg="#7A1C24", height=3).pack(fill=tk.X, side=tk.BOTTOM)
 
         header_left = tk.Frame(header_inner, bg=self.colors["navy"])
         header_left.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
+        self._header_logo_img = load_resized_logo(get_resource_path("unsaac_logo.png"), size=(40, 40))
+        if self._header_logo_img is not None:
+            tk.Label(header_left, image=self._header_logo_img, bg=self.colors["navy"]).pack(side=tk.LEFT, padx=(0, 12))
+
+        header_titles = tk.Frame(header_left, bg=self.colors["navy"])
+        header_titles.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
         header_title = tk.Label(
-            header_left, text=f"{APP_NAME} • Admisión UNSAAC",
+            header_titles, text=APP_NAME,
             fg="#FFFFFF", bg=self.colors["navy"], font=("Segoe UI", 14, "bold")
         )
         header_title.pack(anchor="w")
         header_sub = tk.Label(
-            header_left, text="Fichas Desglosables 30/70  •  Validación por Código de Carrera  •  Auditoría Legal y Excel",
+            header_titles, text="Universidad Nacional de San Antonio Abad del Cusco  •  Dirección de Admisión",
             fg="#CBD5E1", bg=self.colors["navy"], font=("Segoe UI", 9)
         )
-        header_sub.pack(anchor="w", pady=(2, 0))
+        header_sub.pack(anchor="w", pady=(1, 0))
 
         header_right = tk.Frame(header_inner, bg=self.colors["navy"])
         header_right.pack(side=tk.RIGHT, anchor="e")
@@ -285,6 +324,14 @@ class OMRApp:
         saved_results = self.processor.load_saved_results()
         if saved_results:
             self._update_table(saved_results, show_incident_alert=False)
+            self.root.after(
+                800,
+                lambda n=len(saved_results): self.toast.show(
+                    "Sesión restaurada",
+                    f"Se cargaron automáticamente {n} registros guardados del último examen.",
+                    kind="info",
+                ),
+            )
         else:
             self.last_results = []
             inc_count = len(self.processor.get_scan_incidents())
@@ -839,6 +886,11 @@ class OMRApp:
             self.selected_key_preview = (area, theme)
             self._refresh_key_status_label()
             win.destroy()
+            self.toast.show(
+                "Clave guardada correctamente",
+                f"Área {area} · Tema {theme} ({len(prev['answers'])}/80 preguntas reconocidas).",
+                kind="success",
+            )
 
         browse_btn.config(command=_browse)
         audit_btn.config(command=_open_audit)
@@ -3173,9 +3225,10 @@ class OMRApp:
                 )
             self.show_update_dialog(info)
         elif not silent_if_latest:
-            messagebox.showinfo(
-                "Sistema Actualizado",
-                f"Ya cuentas con la versión más reciente de {APP_NAME} (v{APP_VERSION})."
+            self.toast.show(
+                "Sistema actualizado",
+                f"Ya cuentas con la última versión de {APP_NAME} (v{APP_VERSION}).",
+                kind="success",
             )
 
     def show_update_dialog(self, info):
@@ -3334,5 +3387,15 @@ class OMRApp:
 
 if __name__ == "__main__":
     root = tk.Tk()
-    app = OMRApp(root)
+    root.withdraw()
+    splash = SplashScreen(
+        root,
+        app_name=APP_NAME,
+        version_str=APP_VERSION,
+        logo_path=get_resource_path("unsaac_logo.png"),
+    )
+    splash.set_progress(10, "Iniciando entorno de aplicación...")
+    app = OMRApp(root, splash=splash)
+    center_window(root, 1180, 720, parent=None)
+    root.after(240, lambda: (splash.close(), root.deiconify(), root.lift()))
     root.mainloop()
