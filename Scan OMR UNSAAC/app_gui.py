@@ -3269,16 +3269,20 @@ class OMRApp:
 
                 def _dl_worker():
                     try:
+                        last_pct = {"v": -1}
+
                         def _on_prog(done, total):
                             if total > 0:
                                 pct = min(100, int(done * 100 / total))
-                                self.root.after(0, lambda p=pct: progress.configure(value=p))
-                                self.root.after(
-                                    0,
-                                    lambda d=done, t=total, p=pct: status_lbl.config(
-                                        text=f"Descargando... {d/(1024*1024):.1f} / {t/(1024*1024):.1f} MB ({p}%)"
-                                    ),
-                                )
+                                if pct != last_pct["v"]:
+                                    last_pct["v"] = pct
+                                    self.root.after(0, lambda p=pct: progress.configure(value=p))
+                                    self.root.after(
+                                        0,
+                                        lambda d=done, t=total, p=pct: status_lbl.config(
+                                            text=f"Descargando... {d/(1024*1024):.1f} / {t/(1024*1024):.1f} MB ({p}%)"
+                                        ),
+                                    )
 
                         exe_path = download_installer(
                             info["installer_url"],
@@ -3288,10 +3292,14 @@ class OMRApp:
 
                         def _finish():
                             progress.configure(value=100)
-                            status_lbl.config(text="Descarga completa. Iniciando instalador...")
-                            launch_installer(exe_path)
-                            dlg.destroy()
-                            self.root.after(400, self.root.destroy)
+                            status_lbl.config(text="Descarga completa. Cerrando para actualizar automáticamente...")
+                            self.root.update_idletasks()
+                            launch_installer(exe_path, silent=True, current_pid=os.getpid())
+                            try:
+                                dlg.destroy()
+                                self.root.destroy()
+                            finally:
+                                os._exit(0)
 
                         self.root.after(0, _finish)
                     except Exception as exc:

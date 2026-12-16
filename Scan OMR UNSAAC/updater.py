@@ -191,25 +191,54 @@ def download_installer(
     return target_path
 
 
-def launch_installer(installer_path: str, silent: bool = True) -> None:
+def launch_installer(installer_path: str, silent: bool = True, current_pid: Optional[int] = None) -> None:
     """
-    Ejecuta el instalador descargado en un proceso independiente.
-    En Windows con silent=True, Inno Setup instala automáticamente sin pedir clics
-    (mostrando solo una breve barra de progreso con /SILENT) y vuelve a abrir la app al terminar.
+    Ejecuta el instalador descargado en un proceso totalmente desacoplado.
+    En Windows con silent=True:
+      1. Lanza un pequeño script auxiliar (.cmd) sin ventana visible que espera a que el
+         proceso actual (current_pid) termine y libere todas las DLLs (python311.dll, cv2, etc.).
+      2. Ejecuta Inno Setup en modo /SILENT (solo barra de progreso, cero clics) con
+         /FORCECLOSEAPPLICATIONS y log de diagnóstico.
+      3. Al concluir, Inno Setup vuelve a abrir automáticamente la nueva versión de Scan OMR UNSAAC.
     """
     if not os.path.exists(installer_path):
         raise FileNotFoundError(f"Instalador no encontrado: {installer_path}")
     if os.name == "nt":
         if silent:
+            pid = int(current_pid or os.getpid())
+            upd_dir = os.path.dirname(os.path.abspath(installer_path))
+            os.makedirs(upd_dir, exist_ok=True)
+            log_path = os.path.join(upd_dir, "inno_update.log")
+            bat_path = os.path.join(upd_dir, "run_update.cmd")
+
+            bat_content = (
+                "@echo off\r\n"
+                "setlocal\r\n"
+                f"set TARGET_PID={pid}\r\n"
+                "set /a TRIES=0\r\n"
+                ":waitloop\r\n"
+                "tasklist /FI \"PID eq %TARGET_PID%\" 2>nul | find /I \"%TARGET_PID%\" >nul\r\n"
+                "if %ERRORLEVEL%==0 (\r\n"
+                "    set /a TRIES+=1\r\n"
+                "    if %TRIES% LSS 20 (\r\n"
+                "        timeout /t 1 /nobreak >nul\r\n"
+                "        goto waitloop\r\n"
+                "    )\r\n"
+                ")\r\n"
+                "timeout /t 1 /nobreak >nul\r\n"
+                f"\"{installer_path}\" /SILENT /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /SUPPRESSMSGBOXES /SP- /LOG=\"{log_path}\"\r\n"
+            )
+            with open(bat_path, "w", encoding="utf-8") as fh:
+                fh.write(bat_content)
+
+            flags = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                | getattr(subprocess, "DETACHED_PROCESS", 0)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            )
             subprocess.Popen(
-                [
-                    installer_path,
-                    "/SILENT",
-                    "/NORESTART",
-                    "/CLOSEAPPLICATIONS",
-                    "/SUPPRESSMSGBOXES",
-                    "/SP-",
-                ],
+                ["cmd.exe", "/c", bat_path],
+                creationflags=flags,
                 close_fds=True,
             )
         else:
