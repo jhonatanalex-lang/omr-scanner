@@ -18,15 +18,20 @@ from tkinter import ttk, filedialog, messagebox
 import threading
 import os
 import json
+import webbrowser
 import cv2
 import numpy as np
 from batch_processor import OMRBatchProcessor
 from generate_batch_sheets import generate_mass_omr_sheets
+from version import APP_NAME, APP_VERSION, get_data_dir, is_frozen
+from updater import check_for_updates, download_installer, launch_installer
 
 class OMRApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("OMR Grader Suite - Calificador de Fichas Oficiales (30/70)")
+        if is_frozen():
+            os.chdir(get_data_dir())
+        self.root.title(f"{APP_NAME} v{APP_VERSION} - Calificador de Fichas Oficiales (30/70)")
         self.root.geometry("1150x700")
         self.root.minsize(900, 600)
         
@@ -40,6 +45,8 @@ class OMRApp:
             self.load_sample_key() # Cargar claves multitema de ejemplo si no hay guardadas
             self.using_sample_keys = True
         self.setup_ui()
+        # Verificar actualizaciones en segundo plano sin bloquear el arranque (tolerante a modo offline)
+        self.root.after(1500, lambda: self.check_updates_async(silent_if_latest=True))
 
     def setup_ui(self):
         self.colors = {
@@ -98,16 +105,50 @@ class OMRApp:
         header_inner = tk.Frame(header, bg=self.colors["navy"])
         header_inner.pack(fill=tk.X, padx=20, pady=10)
 
+        header_left = tk.Frame(header_inner, bg=self.colors["navy"])
+        header_left.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
         header_title = tk.Label(
-            header_inner, text="Sistema de Calificación OMR • Admisión UNSAAC",
+            header_left, text=f"{APP_NAME} • Admisión UNSAAC",
             fg="#FFFFFF", bg=self.colors["navy"], font=("Segoe UI", 14, "bold")
         )
         header_title.pack(anchor="w")
         header_sub = tk.Label(
-            header_inner, text="Fichas Desglosables 30/70  •  Validación por Código de Carrera  •  Auditoría Legal y Excel",
+            header_left, text="Fichas Desglosables 30/70  •  Validación por Código de Carrera  •  Auditoría Legal y Excel",
             fg="#CBD5E1", bg=self.colors["navy"], font=("Segoe UI", 9)
         )
         header_sub.pack(anchor="w", pady=(2, 0))
+
+        header_right = tk.Frame(header_inner, bg=self.colors["navy"])
+        header_right.pack(side=tk.RIGHT, anchor="e")
+
+        self.version_badge_lbl = tk.Label(
+            header_right,
+            text=f"v{APP_VERSION}",
+            fg="#E2E8F0",
+            bg="#1E3A5F",
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=3,
+        )
+        self.version_badge_lbl.pack(side=tk.LEFT, padx=(0, 8))
+
+        self.update_btn = tk.Button(
+            header_right,
+            text="🔄 Buscar actualización",
+            command=lambda: self.check_updates_async(silent_if_latest=False),
+            bg="#1E3A5F",
+            fg="#FFFFFF",
+            activebackground="#2563EB",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            bd=0,
+            padx=10,
+            pady=4,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        )
+        self.update_btn.pack(side=tk.LEFT)
 
         # Notebook (Pestañas)
         notebook = ttk.Notebook(self.root)
@@ -2295,6 +2336,197 @@ class OMRApp:
                 self.root.after(0, lambda: self.gen_status_lbl.config(text="Listo."))
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    # =========================================================================
+    # AUTO-ACTUALIZADOR VIA GITHUB RELEASES
+    # =========================================================================
+    def check_updates_async(self, silent_if_latest=True):
+        """Consulta GitHub en segundo plano para detectar versiones nuevas publicadas."""
+        if getattr(self, "_checking_updates", False):
+            return
+        self._checking_updates = True
+        if not silent_if_latest and hasattr(self, "update_btn"):
+            self.update_btn.config(state=tk.DISABLED, text="⏳ Verificando...")
+
+        def _worker():
+            info = check_for_updates(current_version=APP_VERSION, timeout=5.0)
+            self.root.after(0, lambda: self._on_update_check_done(info, silent_if_latest))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_update_check_done(self, info, silent_if_latest):
+        self._checking_updates = False
+        if hasattr(self, "update_btn"):
+            self.update_btn.config(state=tk.NORMAL, text="🔄 Buscar actualización")
+
+        if not info.get("ok"):
+            if not silent_if_latest:
+                messagebox.showwarning(
+                    "Sin conexión a GitHub",
+                    f"No se pudo verificar actualizaciones en GitHub.\n\nDetalle: {info.get('error') or 'Error de red'}\n\n"
+                    "El sistema funciona normalmente en modo local (sin internet)."
+                )
+            return
+
+        if info.get("update_available"):
+            if hasattr(self, "version_badge_lbl"):
+                self.version_badge_lbl.config(
+                    text=f"v{APP_VERSION} → v{info['latest_version']} disponible",
+                    bg="#D97706",
+                    fg="#FFFFFF",
+                )
+            self.show_update_dialog(info)
+        elif not silent_if_latest:
+            messagebox.showinfo(
+                "Sistema Actualizado",
+                f"Ya cuentas con la versión más reciente de {APP_NAME} (v{APP_VERSION})."
+            )
+
+    def show_update_dialog(self, info):
+        """Muestra una ventana modal ofreciendo descargar e instalar la nueva versión."""
+        dlg = tk.Toplevel(self.root)
+        dlg.title(f"Nueva versión disponible — {APP_NAME}")
+        dlg.geometry("540x390")
+        dlg.resizable(False, False)
+        dlg.transient(self.root)
+        dlg.grab_set()
+        dlg.configure(bg=self.colors["bg"])
+
+        top = tk.Frame(dlg, bg=self.colors["navy"], padx=18, pady=14)
+        top.pack(fill=tk.X)
+        tk.Label(
+            top,
+            text=f"🚀 Actualización disponible: v{info['latest_version']}",
+            fg="#FFFFFF",
+            bg=self.colors["navy"],
+            font=("Segoe UI", 12, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            top,
+            text=f"Versión instalada actualmente: v{info['current_version']}   •   Publicado en GitHub",
+            fg="#CBD5E1",
+            bg=self.colors["navy"],
+            font=("Segoe UI", 9),
+        ).pack(anchor="w", pady=(2, 0))
+
+        body = tk.Frame(dlg, bg=self.colors["bg"], padx=18, pady=12)
+        body.pack(fill=tk.BOTH, expand=True)
+
+        tk.Label(
+            body,
+            text="Novedades de esta versión:",
+            bg=self.colors["bg"],
+            fg=self.colors["navy"],
+            font=("Segoe UI", 9, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        notes_box = tk.Text(
+            body,
+            height=9,
+            wrap=tk.WORD,
+            font=("Segoe UI", 9),
+            bg="#FFFFFF",
+            fg=self.colors["text"],
+            relief="solid",
+            bd=1,
+            padx=8,
+            pady=6,
+        )
+        notes_text = info.get("release_notes") or f"Se publicó la versión {info['tag_name']} en GitHub."
+        notes_box.insert("1.0", notes_text)
+        notes_box.config(state=tk.DISABLED)
+        notes_box.pack(fill=tk.BOTH, expand=True)
+
+        status_lbl = tk.Label(
+            body,
+            text="Puedes actualizar ahora o continuar trabajando y actualizar más tarde.",
+            bg=self.colors["bg"],
+            fg=self.colors["muted"],
+            font=("Segoe UI", 8),
+        )
+        status_lbl.pack(anchor="w", pady=(8, 4))
+
+        progress = ttk.Progressbar(body, mode="determinate", maximum=100)
+        progress.pack(fill=tk.X, pady=(0, 10))
+
+        btns = tk.Frame(body, bg=self.colors["bg"])
+        btns.pack(fill=tk.X)
+
+        later_btn = ttk.Button(btns, text="Más tarde", command=dlg.destroy)
+        later_btn.pack(side=tk.RIGHT)
+
+        web_btn = ttk.Button(
+            btns,
+            text="🌐 Ver en GitHub",
+            command=lambda: webbrowser.open(info.get("html_url")),
+        )
+        web_btn.pack(side=tk.RIGHT, padx=(0, 8))
+
+        if info.get("installer_url"):
+            size_mb = info.get("installer_size", 0) / (1024 * 1024)
+            size_txt = f" ({size_mb:.1f} MB)" if size_mb > 0.1 else ""
+
+            def _start_download():
+                install_btn.config(state=tk.DISABLED)
+                later_btn.config(state=tk.DISABLED)
+                status_lbl.config(text=f"Descargando {info.get('installer_name')}...")
+
+                def _dl_worker():
+                    try:
+                        def _on_prog(done, total):
+                            if total > 0:
+                                pct = min(100, int(done * 100 / total))
+                                self.root.after(0, lambda p=pct: progress.configure(value=p))
+                                self.root.after(
+                                    0,
+                                    lambda d=done, t=total, p=pct: status_lbl.config(
+                                        text=f"Descargando... {d/(1024*1024):.1f} / {t/(1024*1024):.1f} MB ({p}%)"
+                                    ),
+                                )
+
+                        exe_path = download_installer(
+                            info["installer_url"],
+                            info.get("installer_name") or f"Scan_OMR_UNSAAC_Setup_v{info['latest_version']}.exe",
+                            progress_callback=_on_prog,
+                        )
+
+                        def _finish():
+                            progress.configure(value=100)
+                            status_lbl.config(text="Descarga completa. Iniciando instalador...")
+                            launch_installer(exe_path)
+                            dlg.destroy()
+                            self.root.after(400, self.root.destroy)
+
+                        self.root.after(0, _finish)
+                    except Exception as exc:
+                        def _err():
+                            install_btn.config(state=tk.NORMAL)
+                            later_btn.config(state=tk.NORMAL)
+                            status_lbl.config(text="Error en la descarga.")
+                            messagebox.showerror(
+                                "Error al descargar",
+                                f"No se pudo descargar el instalador:\n{exc}\n\n"
+                                "Puedes descargarlo manualmente usando el botón 'Ver en GitHub'."
+                            )
+                        self.root.after(0, _err)
+
+                threading.Thread(target=_dl_worker, daemon=True).start()
+
+            install_btn = ttk.Button(
+                btns,
+                text=f"⬇️ Descargar e Instalar{size_txt}",
+                style="Primary.TButton",
+                command=_start_download,
+            )
+            install_btn.pack(side=tk.LEFT)
+        else:
+            open_btn = ttk.Button(
+                btns,
+                text="⬇️ Ir a descargar en GitHub",
+                style="Primary.TButton",
+                command=lambda: webbrowser.open(info.get("html_url")),
+            )
+            open_btn.pack(side=tk.LEFT)
 
 if __name__ == "__main__":
     root = tk.Tk()

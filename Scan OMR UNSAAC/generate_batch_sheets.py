@@ -105,6 +105,9 @@ def draw_mark_examples(c, x, y, compact=False):
 
 def draw_single_omr_page(c, sheet_code, sheet_id_number, coords_cache=None, logo_path="unsaac_logo.png"):
     """Dibuja una hoja completa A4 apaisada con diseño institucional oficial UNSAAC."""
+    from version import get_resource_path
+    if logo_path and not os.path.exists(logo_path):
+        logo_path = get_resource_path(logo_path)
     cut_x = 95.0 * MM
     
     c.setDash(3, 3)

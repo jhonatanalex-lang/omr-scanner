@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 import pandas as pd
 from omr_core import OMREngine
+from version import get_resource_path
 
 class OMRBatchProcessor:
     def __init__(self, db_path="omr_results.db", template_json="template_coords.json", schools_json="unsaac_schools.json"):
@@ -24,7 +25,8 @@ class OMRBatchProcessor:
         self.schools_list = []
         self.schools_by_code = {}
         self.schools_by_name = {}
-        self._load_schools_catalog(schools_json)
+        resolved_schools = schools_json if (schools_json and os.path.exists(schools_json)) else get_resource_path(schools_json or "unsaac_schools.json")
+        self._load_schools_catalog(resolved_schools)
         self.init_db()
 
     @staticmethod

@@ -11,14 +11,16 @@ import cv2
 import numpy as np
 import json
 import os
+from version import get_resource_path
 
 class OMREngine:
     def __init__(self, template_json_path="template_coords.json", target_w=1200, target_h=1600):
         self.target_w = target_w
         self.target_h = target_h
         self.last_markers_recovered = False
-        
-        with open(template_json_path, "r", encoding="utf-8") as f:
+        resolved_path = template_json_path if os.path.exists(template_json_path) else get_resource_path(template_json_path)
+
+        with open(resolved_path, "r", encoding="utf-8") as f:
             self.template = json.load(f)
 
     @staticmethod
