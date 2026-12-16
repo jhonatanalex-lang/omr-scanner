@@ -25,6 +25,7 @@ from batch_processor import OMRBatchProcessor
 from generate_batch_sheets import generate_mass_omr_sheets
 from version import APP_NAME, APP_VERSION, get_data_dir, is_frozen
 from updater import check_for_updates, download_installer, launch_installer
+from win_dnd import enable_file_drop
 
 class OMRApp:
     def __init__(self, root):
@@ -305,7 +306,7 @@ class OMRApp:
         tk.Label(box, text="Paso 1 de 4 · Puntuación Oficial y Claves de Respuestas", font=("Segoe UI", 12, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
         tk.Label(
             box,
-            text="Define el puntaje por pregunta y carga las claves oficiales (Excel/CSV u Hoja Clave OMR). Haz clic en cualquier celda Área/Tema para previsualizar.",
+            text="Haz 1 clic en cualquier celda Área/Tema para previsualizar, o DOBLE CLIC para cargar directamente su PDF/imagen de Hoja Clave (arrastrando o buscando).",
             font=("Segoe UI", 9),
             bg=self.colors["surface"],
             fg=self.colors["muted"],
@@ -367,6 +368,7 @@ class OMRApp:
                     cursor="hand2",
                     command=lambda a=ar, t=tm: self._select_key_preview(a, t),
                 )
+                b.bind("<Double-Button-1>", lambda _e, a=ar, t=tm: self.open_quick_key_drop_modal(a, t))
                 b.grid(row=row_i, column=col_i, padx=3, pady=2, sticky="ew")
                 matrix_wrap.grid_columnconfigure(col_i, weight=1)
                 self.key_matrix_buttons[(ar, tm)] = b
@@ -516,6 +518,340 @@ class OMRApp:
         if not src_pdf or not os.path.exists(src_pdf):
             return
         q_dict = (getattr(self, "multitheme_keys", {}) or {}).get(sel_a, {}).get(sel_t, {})
+        self._open_key_omr_auditor_window(sel_a, sel_t, src_pdf, q_dict)
+
+    def open_quick_key_drop_modal(self, area, theme):
+        """
+        Modal de carga directa por doble clic en la matriz (Área + Tema específico).
+        Soporta arrastrar y soltar PDF/imagen o búsqueda desde el explorador,
+        mostrando conteo de preguntas revisadas y vista previa antes de guardar.
+        """
+        self._select_key_preview(area, theme)
+
+        win = tk.Toplevel(self.root)
+        win.title(f"Cargar Clave OMR — Área {area} · Tema {theme}")
+        win.geometry("760x600")
+        win.minsize(660, 520)
+        win.configure(bg=self.colors["bg"])
+        win.transient(self.root)
+        win.grab_set()
+
+        state = {
+            "file_path": None,
+            "preview": None,
+            "loading": False,
+        }
+
+        # Encabezado
+        hdr = tk.Frame(win, bg=self.colors["navy"], padx=18, pady=12)
+        hdr.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(
+            hdr,
+            text=f"📥 Cargar Hoja Clave OMR  •  Área {area}  •  Tema {theme}",
+            font=("Segoe UI", 12, "bold"),
+            bg=self.colors["navy"],
+            fg="#FFFFFF",
+        ).pack(anchor="w")
+        tk.Label(
+            hdr,
+            text="Arrastra el PDF o imagen de la Hoja Clave sobre esta ventana, o haz clic en la caja para buscar el archivo.",
+            font=("Segoe UI", 9),
+            bg=self.colors["navy"],
+            fg="#CBD5E1",
+        ).pack(anchor="w", pady=(2, 0))
+
+        # Barra inferior fija
+        footer = tk.Frame(win, bg=self.colors["bg"], padx=16, pady=10)
+        footer.pack(side=tk.BOTTOM, fill=tk.X)
+
+        audit_btn = ttk.Button(footer, text="🔍 Auditar Hoja (Zoom / Rotar)", state=tk.DISABLED)
+        audit_btn.pack(side=tk.LEFT)
+
+        cancel_btn = ttk.Button(footer, text="Cancelar", command=win.destroy)
+        cancel_btn.pack(side=tk.RIGHT)
+
+        save_btn = ttk.Button(
+            footer,
+            text=f"✅ Confirmar y Guardar Clave (Área {area} · Tema {theme})",
+            style="Success.TButton",
+            state=tk.DISABLED,
+        )
+        save_btn.pack(side=tk.RIGHT, padx=(0, 8))
+
+        # Contenido principal
+        body = tk.Frame(win, bg=self.colors["bg"], padx=16, pady=12)
+        body.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+        # Caja de carga (Drop Zone)
+        drop_box = tk.Frame(
+            body,
+            bg="#EFF6FF",
+            highlightbackground="#2563EB",
+            highlightthickness=2,
+            padx=16,
+            pady=14,
+            cursor="hand2",
+        )
+        drop_box.pack(fill=tk.X, pady=(0, 10))
+
+        drop_title_var = tk.StringVar(
+            value=f"📄 Arrastra aquí el PDF o imagen para Área {area} · Tema {theme}"
+        )
+        drop_sub_var = tk.StringVar(
+            value="O haz clic en esta caja / botón para seleccionar el archivo (.pdf, .png, .jpg, .tiff)"
+        )
+
+        lbl_dt = tk.Label(
+            drop_box,
+            textvariable=drop_title_var,
+            font=("Segoe UI", 10, "bold"),
+            bg="#EFF6FF",
+            fg="#1E3A8A",
+            cursor="hand2",
+        )
+        lbl_dt.pack()
+        lbl_ds = tk.Label(
+            drop_box,
+            textvariable=drop_sub_var,
+            font=("Segoe UI", 8),
+            bg="#EFF6FF",
+            fg="#475569",
+            cursor="hand2",
+        )
+        lbl_ds.pack(pady=(3, 8))
+
+        browse_btn = ttk.Button(drop_box, text="📂 Buscar archivo PDF / Imagen...", style="Primary.TButton")
+        browse_btn.pack()
+
+        # Tarjeta de resumen de preguntas revisadas
+        summary_frame = tk.Frame(
+            body,
+            bg=self.colors["surface"],
+            highlightbackground=self.colors["border"],
+            highlightthickness=1,
+            padx=12,
+            pady=8,
+        )
+        summary_frame.pack(fill=tk.X, pady=(0, 8))
+
+        summary_main_var = tk.StringVar(value="Esperando archivo de Hoja Clave OMR...")
+        summary_detail_var = tk.StringVar(value="Aquí verás el conteo de preguntas revisadas (0/80), tema detectado y distribución A-E.")
+        summary_main_lbl = tk.Label(
+            summary_frame,
+            textvariable=summary_main_var,
+            font=("Segoe UI", 10, "bold"),
+            bg=self.colors["surface"],
+            fg=self.colors["navy"],
+            anchor="w",
+        )
+        summary_main_lbl.pack(fill=tk.X)
+        summary_detail_lbl = tk.Label(
+            summary_frame,
+            textvariable=summary_detail_var,
+            font=("Segoe UI", 8),
+            bg=self.colors["surface"],
+            fg=self.colors["muted"],
+            anchor="w",
+            justify="left",
+            wraplength=700,
+        )
+        summary_detail_lbl.pack(fill=tk.X, pady=(2, 0))
+
+        warn_lbl = tk.Label(
+            body,
+            text="",
+            font=("Segoe UI", 8, "bold"),
+            bg="#FEF3C7",
+            fg="#92400E",
+            anchor="w",
+            justify="left",
+            padx=10,
+            pady=6,
+            wraplength=700,
+        )
+
+        # Vista previa de las 80 respuestas reconocidas
+        prev_box = ttk.LabelFrame(body, text=" Vista Previa de Preguntas Revisadas (Q01 - Q80) ", padding=8)
+        prev_box.pack(fill=tk.BOTH, expand=True)
+
+        prev_txt = tk.Text(
+            prev_box,
+            font=("Consolas", 9, "bold"),
+            bg="#F8FAFC",
+            fg=self.colors["text"],
+            relief="flat",
+            padx=10,
+            pady=6,
+        )
+        prev_txt.pack(fill=tk.BOTH, expand=True)
+        prev_txt.insert("1.0", "Selecciona o arrastra un PDF/imagen para analizar y previsualizar las 80 preguntas.")
+        prev_txt.config(state=tk.DISABLED)
+
+        def _render_preview(file_path, prev):
+            state["loading"] = False
+            state["file_path"] = file_path
+            state["preview"] = prev
+            browse_btn.config(state=tk.NORMAL)
+
+            fname = os.path.basename(file_path)
+            valid_cnt = prev.get("valid_count", 0)
+            total_q = prev.get("total_questions", 80)
+            blanks = prev.get("blank_questions", [])
+            mults = prev.get("multiple_questions", [])
+            det_theme = prev.get("detected_theme", "?")
+            ans_map = prev.get("answers", {})
+            warnings = prev.get("warnings", [])
+
+            drop_title_var.set(f"📄 Archivo cargado: {fname}  (Pág. {prev.get('page_num', 1)}/{prev.get('total_pages', 1)})")
+            drop_sub_var.set("Arrastra otro archivo o haz clic aquí si deseas reemplazarlo.")
+
+            if prev.get("ok"):
+                counts = {opt: sum(1 for v in ans_map.values() if v == opt) for opt in ("A", "B", "C", "D", "E")}
+                dist_str = "  |  ".join(f"{k}: {v}" for k, v in counts.items())
+                theme_ok = (det_theme == theme)
+                theme_badge = f"Tema hoja: {det_theme} ✅" if theme_ok else f"Tema hoja: {det_theme} ⚠️ (se guardará en {theme})"
+                summary_main_var.set(
+                    f"✅ {valid_cnt} / {total_q} preguntas revisadas y reconocidas   •   {theme_badge}"
+                )
+                summary_main_lbl.config(fg="#065F46" if (valid_cnt == total_q and theme_ok) else "#B45309")
+                summary_detail_var.set(
+                    f"Válidas: {valid_cnt}   •   En blanco: {len(blanks)}   •   Doble marca: {len(mults)}   •   Distribución → {dist_str}"
+                )
+                save_btn.config(state=tk.NORMAL)
+                audit_btn.config(state=tk.NORMAL)
+            else:
+                summary_main_var.set("❌ No se pudieron leer respuestas válidas de este archivo")
+                summary_main_lbl.config(fg="#B91C1C")
+                summary_detail_var.set("Verifica que el archivo sea una Hoja Clave OMR oficial con sus 4 marcadores de esquina visibles.")
+                save_btn.config(state=tk.DISABLED)
+                audit_btn.config(state=tk.NORMAL if os.path.exists(file_path) else tk.DISABLED)
+
+            if warnings:
+                warn_lbl.config(text="⚠️ " + "  |  ".join(warnings))
+                warn_lbl.pack(fill=tk.X, pady=(0, 8), before=prev_box)
+            else:
+                warn_lbl.pack_forget()
+
+            blank_set = set(blanks)
+            mult_set = set(mults)
+            lines = []
+            for r in range(1, 21):
+                parts = []
+                for c in range(4):
+                    qn = r + c * 20
+                    qk = f"Q{qn:02d}"
+                    if qk in ans_map:
+                        val_disp = f" {ans_map[qk]} "
+                    elif qk in mult_set:
+                        val_disp = "DOB"
+                    elif qk in blank_set:
+                        val_disp = " — "
+                    else:
+                        val_disp = " — "
+                    parts.append(f"{qk}:{val_disp}")
+                lines.append("    ".join(parts))
+
+            prev_txt.config(state=tk.NORMAL)
+            prev_txt.delete("1.0", tk.END)
+            prev_txt.insert("1.0", "\n".join(lines))
+            prev_txt.config(state=tk.DISABLED)
+
+        def _load_file(path):
+            if not path or state["loading"]:
+                return
+            ext = os.path.splitext(path)[1].lower()
+            if ext not in (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"):
+                messagebox.showwarning(
+                    "Formato no soportado",
+                    f"El archivo '{os.path.basename(path)}' no es un PDF ni imagen válida.",
+                    parent=win,
+                )
+                return
+            if not os.path.exists(path):
+                return
+
+            state["loading"] = True
+            browse_btn.config(state=tk.DISABLED)
+            save_btn.config(state=tk.DISABLED)
+            audit_btn.config(state=tk.DISABLED)
+            summary_main_var.set(f"⏳ Analizando Hoja Clave OMR: {os.path.basename(path)}...")
+            summary_main_lbl.config(fg=self.colors["primary"])
+            summary_detail_var.set("Leyendo marcadores fiduciarios, tema y las 80 burbujas...")
+            warn_lbl.pack_forget()
+
+            def _worker():
+                try:
+                    prev = self.processor.preview_single_key_from_omr(path, target_area=area, target_theme=theme)
+                    win.after(0, lambda p=path, r=prev: _render_preview(p, r) if win.winfo_exists() else None)
+                except Exception as exc:
+                    err_s = str(exc)
+                    def _on_err():
+                        if not win.winfo_exists():
+                            return
+                        state["loading"] = False
+                        browse_btn.config(state=tk.NORMAL)
+                        summary_main_var.set("❌ Error al leer el archivo")
+                        summary_main_lbl.config(fg="#B91C1C")
+                        summary_detail_var.set(err_s)
+                    win.after(0, _on_err)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _browse():
+            fpath = filedialog.askopenfilename(
+                parent=win,
+                title=f"Seleccionar Hoja Clave OMR (Área {area} · Tema {theme})",
+                filetypes=[("PDF / Imágenes OMR", "*.pdf;*.png;*.jpg;*.jpeg;*.bmp;*.tiff;*.tif")],
+            )
+            if fpath:
+                _load_file(fpath)
+
+        def _on_drop(paths):
+            if paths and win.winfo_exists():
+                _load_file(paths[0])
+
+        def _open_audit():
+            if state["file_path"] and os.path.exists(state["file_path"]):
+                ans_map = (state["preview"] or {}).get("answers", {})
+                self._open_key_omr_auditor_window(area, theme, state["file_path"], ans_map)
+
+        def _confirm_save():
+            prev = state.get("preview")
+            fpath = state.get("file_path")
+            if not prev or not prev.get("answers"):
+                return
+            if prev.get("theme_mismatch"):
+                det = prev.get("detected_theme")
+                if not messagebox.askyesno(
+                    "Confirmar Tema Diferente",
+                    f"La hoja física marca Tema '{det}', pero vas a guardarla en Área {area} · Tema {theme}.\n\n"
+                    "¿Confirmas que deseas guardarla aquí?",
+                    parent=win,
+                ):
+                    return
+            existing = self.processor.load_answer_keys() or {}
+            existing.setdefault(area, {})[theme] = dict(prev["answers"])
+            self.processor.save_answer_keys(existing)
+            self.multitheme_keys = existing
+            self.teacher_key = self.multitheme_keys
+            self.using_sample_keys = False
+            self.key_omr_sources[(area, theme)] = fpath
+            self.selected_key_preview = (area, theme)
+            self._refresh_key_status_label()
+            win.destroy()
+
+        browse_btn.config(command=_browse)
+        audit_btn.config(command=_open_audit)
+        save_btn.config(command=_confirm_save)
+        for w_click in (drop_box, lbl_dt, lbl_ds):
+            w_click.bind("<Button-1>", lambda _e: _browse())
+
+        # Habilitar Drag & Drop nativo de Windows sobre la ventana modal
+        enable_file_drop(win, _on_drop)
+
+    def _open_key_omr_auditor_window(self, sel_a, sel_t, src_pdf, q_dict):
+        if not src_pdf or not os.path.exists(src_pdf):
+            return
 
         win = tk.Toplevel(self.root)
         win.title(f"Auditoría Visual de Clave OMR — Área {sel_a} · Tema {sel_t}")
@@ -673,67 +1009,428 @@ class OMRApp:
         apply_rotation(set_deg=view_state["rot"])
 
     def _build_step2_frame(self, frame):
-        box = tk.Frame(frame, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=24, pady=20)
+        box = tk.Frame(frame, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=18, pady=12)
         box.pack(fill=tk.BOTH, expand=True, pady=(4, 6))
 
-        tk.Label(box, text="Paso 2 de 4 · Padrón Oficial de Postulantes", font=("Segoe UI", 12, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
-        tk.Label(
-            box,
-            text="Carga el padrón oficial en Excel (.xlsx) o CSV (UTF-8 / Windows-1252 con tildes y Ñ).\n"
-                 "• El sistema valida estrictamente el código de escuela (codigo_carrera) contra el catálogo UNSAAC.\n"
-                 "• La 2.ª Opción debe pertenecer a la MISMA Área que la 1.ª Opción (de lo contrario se advierte/ignora).\n"
-                 "• Antes de guardar, verás una vista previa con cantidades y detección de DNIs duplicados.",
-            font=("Segoe UI", 9),
-            bg=self.colors["surface"],
-            fg=self.colors["muted"],
-            justify="left",
-        ).pack(anchor="w", pady=(4, 16))
-
-        act_frame = tk.Frame(box, bg=self.colors["surface"])
-        act_frame.pack(fill=tk.X, pady=(0, 14))
-        ttk.Button(act_frame, text="👥 Cargar Padrón (Excel/CSV)...", style="Primary.TButton", command=self.import_applicants_action).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(act_frame, text="📄 Descargar Plantilla Padrón", command=self.export_applicants_template_action).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(act_frame, text="🗑️ Limpiar Padrón", command=self.clear_applicants_action).pack(side=tk.LEFT)
-
-        status_box = ttk.LabelFrame(box, text=" Estado Actual del Padrón ", padding=12)
-        status_box.pack(fill=tk.X, pady=(0, 14))
-        ttk.Label(status_box, textvariable=self.roster_status_var, font=("Segoe UI", 9, "bold"), style="Card.TLabel", foreground="#065F46").pack(anchor="w")
-
+        # Barra inferior fija
         nav = tk.Frame(box, bg=self.colors["surface"])
-        nav.pack(fill=tk.X, side=tk.BOTTOM, pady=(18, 0))
+        nav.pack(fill=tk.X, side=tk.BOTTOM, pady=(10, 0))
         ttk.Button(nav, text="⬅️ Anterior: Paso 1", command=lambda: self._go_to_step(1)).pack(side=tk.LEFT)
         ttk.Button(nav, text="Siguiente: Paso 3 (Vacantes) ➡️", style="Primary.TButton", command=lambda: self._go_to_step(3)).pack(side=tk.RIGHT)
 
-    def _build_step3_frame(self, frame):
-        box = tk.Frame(frame, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=24, pady=20)
-        box.pack(fill=tk.BOTH, expand=True, pady=(4, 6))
-
-        tk.Label(box, text="Paso 3 de 4 · Cuadro de Vacantes", font=("Segoe UI", 12, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
-        tk.Label(
-            box,
-            text="Carga el cuadro de vacantes por código de carrera. La plantilla incluye todas las escuelas activas del catálogo UNSAAC.\n"
-                 "• Si cargas vacantes, el sistema asigna INGRESÓ (1.ª Opción), EMPATE / ARRASTRE, INGRESÓ (2.ª Opción) y NSP.\n"
-                 "• Si omites este paso, solo se calcularán notas sin asignación de vacantes.",
-            font=("Segoe UI", 9),
-            bg=self.colors["surface"],
-            fg=self.colors["muted"],
-            justify="left",
-        ).pack(anchor="w", pady=(4, 16))
+        # Encabezado y acciones
+        top_hdr = tk.Frame(box, bg=self.colors["surface"])
+        top_hdr.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(top_hdr, text="Paso 2 de 4 · Padrón Oficial y Supervisión de Postulantes", font=("Segoe UI", 12, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(side=tk.LEFT)
 
         act_frame = tk.Frame(box, bg=self.colors["surface"])
-        act_frame.pack(fill=tk.X, pady=(0, 14))
-        ttk.Button(act_frame, text="🏛️ Cargar Vacantes (Excel/CSV)...", style="Primary.TButton", command=self.import_vacancies_action).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(act_frame, text="📄 Descargar Plantilla Vacantes", command=self.export_vacancies_template_action).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(act_frame, text="🗑️ Limpiar Vacantes", command=self.clear_vacancies_action).pack(side=tk.LEFT)
+        act_frame.pack(fill=tk.X, pady=(0, 8))
+        ttk.Button(act_frame, text="👥 Cargar Padrón (Excel/CSV)...", style="Primary.TButton", command=self.import_applicants_action).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(act_frame, text="📄 Plantilla Padrón", command=self.export_applicants_template_action).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(act_frame, text="📊 Estadísticas del Padrón", style="Success.TButton", command=self.open_roster_stats_modal).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(act_frame, text="🗑️ Limpiar Padrón", command=self.clear_applicants_action).pack(side=tk.LEFT)
 
-        status_box = ttk.LabelFrame(box, text=" Estado Actual del Cuadro de Vacantes ", padding=12)
-        status_box.pack(fill=tk.X, pady=(0, 14))
-        ttk.Label(status_box, textvariable=self.vacancies_status_var, font=("Segoe UI", 9, "bold"), style="Card.TLabel", foreground=self.colors["navy"]).pack(anchor="w")
+        # Tarjeta resumen KPI rápido
+        kpi_bar = tk.Frame(box, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=6)
+        kpi_bar.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(kpi_bar, textvariable=self.roster_status_var, font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg="#065F46").pack(side=tk.LEFT)
+        self.roster_kpi_extra_var = tk.StringVar(value="")
+        tk.Label(kpi_bar, textvariable=self.roster_kpi_extra_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"]).pack(side=tk.RIGHT)
 
+        # Buscador y filtros en vivo
+        filt_frame = tk.Frame(box, bg=self.colors["surface"])
+        filt_frame.pack(fill=tk.X, pady=(0, 6))
+
+        self.roster_search_var = tk.StringVar(value="")
+        self.roster_area_filter_var = tk.StringVar(value="Todas")
+        self.roster_school_filter_var = tk.StringVar(value="Todas")
+        self.roster_filter_count_var = tk.StringVar(value="0 postulantes")
+
+        tk.Label(filt_frame, text="🔍 Buscar:", font=("Segoe UI", 9, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(side=tk.LEFT, padx=(0, 4))
+        search_ent = ttk.Entry(filt_frame, textvariable=self.roster_search_var, width=26)
+        search_ent.pack(side=tk.LEFT, padx=(0, 10))
+
+        tk.Label(filt_frame, text="Área:", font=("Segoe UI", 9), bg=self.colors["surface"], fg=self.colors["text"]).pack(side=tk.LEFT, padx=(0, 4))
+        self.roster_area_combo = ttk.Combobox(
+            filt_frame,
+            textvariable=self.roster_area_filter_var,
+            values=["Todas", "A", "B", "C", "D"],
+            state="readonly",
+            width=8,
+        )
+        self.roster_area_combo.pack(side=tk.LEFT, padx=(0, 10))
+
+        tk.Label(filt_frame, text="Escuela:", font=("Segoe UI", 9), bg=self.colors["surface"], fg=self.colors["text"]).pack(side=tk.LEFT, padx=(0, 4))
+        self.roster_school_combo = ttk.Combobox(
+            filt_frame,
+            textvariable=self.roster_school_filter_var,
+            values=["Todas"],
+            state="readonly",
+            width=30,
+        )
+        self.roster_school_combo.pack(side=tk.LEFT, padx=(0, 8))
+
+        ttk.Button(filt_frame, text="✕ Limpiar", command=self._reset_roster_filters).pack(side=tk.LEFT)
+        tk.Label(filt_frame, textvariable=self.roster_filter_count_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface"], fg=self.colors["muted"]).pack(side=tk.RIGHT)
+
+        self.roster_search_var.trace_add("write", lambda *_: self._apply_roster_filters())
+        self.roster_area_combo.bind("<<ComboboxSelected>>", lambda _e: self._apply_roster_filters())
+        self.roster_school_combo.bind("<<ComboboxSelected>>", lambda _e: self._apply_roster_filters())
+
+        # Tabla completa de Postulantes
+        tbl_wrap = tk.Frame(box, bg=self.colors["surface"])
+        tbl_wrap.pack(fill=tk.BOTH, expand=True)
+
+        r_cols = ("num", "dni", "name", "area", "c1", "school1", "c2", "school2", "room")
+        self.roster_tree = ttk.Treeview(tbl_wrap, columns=r_cols, show="headings")
+        col_defs = [
+            ("num", "#", 45, "center"),
+            ("dni", "DNI", 85, "center"),
+            ("name", "Apellidos y Nombres", 230, "w"),
+            ("area", "Área", 50, "center"),
+            ("c1", "Cód. 1.ª", 65, "center"),
+            ("school1", "Escuela (1.ª Opción)", 215, "w"),
+            ("c2", "Cód. 2.ª", 65, "center"),
+            ("school2", "Escuela (2.ª Opción)", 190, "w"),
+            ("room", "Aula", 70, "center"),
+        ]
+        for cid, title, width, anch in col_defs:
+            self.roster_tree.heading(cid, text=title)
+            self.roster_tree.column(cid, width=width, anchor=anch, stretch=(cid in ("name", "school1")))
+
+        self.roster_tree.tag_configure("odd", background="#FFFFFF")
+        self.roster_tree.tag_configure("even", background="#F8FAFC")
+
+        r_vsb = ttk.Scrollbar(tbl_wrap, orient="vertical", command=self.roster_tree.yview)
+        r_hsb = ttk.Scrollbar(tbl_wrap, orient="horizontal", command=self.roster_tree.xview)
+        self.roster_tree.configure(yscrollcommand=r_vsb.set, xscrollcommand=r_hsb.set)
+        self.roster_tree.grid(row=0, column=0, sticky="nsew")
+        r_vsb.grid(row=0, column=1, sticky="ns")
+        r_hsb.grid(row=1, column=0, sticky="ew")
+        tbl_wrap.grid_rowconfigure(0, weight=1)
+        tbl_wrap.grid_columnconfigure(0, weight=1)
+
+        self._roster_all_rows = []
+
+    def _reset_roster_filters(self):
+        self.roster_search_var.set("")
+        self.roster_area_filter_var.set("Todas")
+        self.roster_school_filter_var.set("Todas")
+        self._apply_roster_filters()
+
+    def _refresh_roster_table(self):
+        if not hasattr(self, "roster_tree"):
+            return
+        rows = self.processor.get_all_applicants()
+        self._roster_all_rows = rows
+        stats = self.processor.get_applicants_statistics()
+
+        if stats["total"] > 0:
+            by_a = stats["by_area"]
+            self.roster_kpi_extra_var.set(
+                f"Escuelas: {stats['schools_count']}  •  "
+                f"A:{by_a['A']}  B:{by_a['B']}  C:{by_a['C']}  D:{by_a['D']}  •  "
+                f"Con 2.ª Opción: {stats['with_second_option']}"
+            )
+        else:
+            self.roster_kpi_extra_var.set("Carga un Excel o CSV para supervisar postulantes")
+
+        schools = sorted({r["career"] for r in rows if r.get("career")})
+        cur_sel = self.roster_school_filter_var.get()
+        self.roster_school_combo["values"] = ["Todas"] + schools
+        if cur_sel not in self.roster_school_combo["values"]:
+            self.roster_school_filter_var.set("Todas")
+
+        self._apply_roster_filters()
+
+    def _apply_roster_filters(self):
+        if not hasattr(self, "roster_tree"):
+            return
+        q = (self.roster_search_var.get() or "").strip().lower()
+        area_f = self.roster_area_filter_var.get()
+        school_f = self.roster_school_filter_var.get()
+
+        all_rows = getattr(self, "_roster_all_rows", [])
+        filtered = []
+        for r in all_rows:
+            if area_f and area_f != "Todas" and (r.get("area") or "").upper() != area_f:
+                continue
+            if school_f and school_f != "Todas" and r.get("career") != school_f:
+                continue
+            if q:
+                haystack = " ".join([
+                    r.get("dni", ""),
+                    r.get("full_name", ""),
+                    r.get("career_code", ""),
+                    r.get("career", ""),
+                    r.get("career_code_2", ""),
+                    r.get("career_2", ""),
+                    r.get("classroom", ""),
+                ]).lower()
+                if q not in haystack:
+                    continue
+            filtered.append(r)
+
+        for item in self.roster_tree.get_children():
+            self.roster_tree.delete(item)
+
+        for idx, r in enumerate(filtered, start=1):
+            tag = "even" if idx % 2 == 0 else "odd"
+            self.roster_tree.insert(
+                "",
+                tk.END,
+                values=(
+                    idx,
+                    r["dni"],
+                    r["full_name"],
+                    r["area"],
+                    r["career_code"],
+                    r["career"],
+                    r["career_code_2"],
+                    r["career_2"],
+                    r["classroom"],
+                ),
+                tags=(tag,),
+            )
+        self.roster_filter_count_var.set(f"Mostrando {len(filtered)} de {len(all_rows)} postulantes")
+
+    def open_roster_stats_modal(self):
+        """Muestra estadísticas detalladas del padrón: total, por Área y por Escuela Profesional."""
+        stats = self.processor.get_applicants_statistics()
+        if stats["total"] == 0:
+            messagebox.showinfo("Sin Datos de Padrón", "Aún no hay postulantes cargados en el Padrón Oficial.")
+            return
+
+        win = tk.Toplevel(self.root)
+        win.title("Estadísticas del Padrón Oficial de Postulantes")
+        win.geometry("860x600")
+        win.minsize(720, 500)
+        win.configure(bg=self.colors["bg"])
+        win.transient(self.root)
+
+        hdr = tk.Frame(win, bg=self.colors["navy"], padx=18, pady=12)
+        hdr.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(
+            hdr,
+            text="📊 Estadísticas del Padrón de Postulantes",
+            font=("Segoe UI", 12, "bold"),
+            bg=self.colors["navy"],
+            fg="#FFFFFF",
+        ).pack(anchor="w")
+        tk.Label(
+            hdr,
+            text=f"Total de postulantes registrados: {stats['total']}   •   Escuelas con postulantes: {stats['schools_count']}",
+            font=("Segoe UI", 9),
+            bg=self.colors["navy"],
+            fg="#CBD5E1",
+        ).pack(anchor="w", pady=(2, 0))
+
+        footer = tk.Frame(win, bg=self.colors["bg"], padx=16, pady=10)
+        footer.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(footer, text="Cerrar", command=win.destroy).pack(side=tk.RIGHT)
+
+        body = tk.Frame(win, bg=self.colors["bg"], padx=16, pady=12)
+        body.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+        # Tarjetas KPI generales
+        cards_row = tk.Frame(body, bg=self.colors["bg"])
+        cards_row.pack(fill=tk.X, pady=(0, 10))
+        kpi_items = [
+            ("Total Postulantes", str(stats["total"]), "#1D4ED8"),
+            ("Escuelas Activas", str(stats["schools_count"]), "#0F766E"),
+            ("Con 2.ª Opción", f"{stats['with_second_option']} ({(stats['with_second_option']*100/stats['total']):.1f}%)", "#059669"),
+            ("Solo 1.ª Opción", str(stats["without_second_option"]), "#475569"),
+        ]
+        for title, val, accent in kpi_items:
+            c = tk.Frame(cards_row, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=12, pady=8)
+            c.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+            tk.Label(c, text=title, font=("Segoe UI", 8, "bold"), bg=self.colors["surface"], fg=self.colors["muted"]).pack(anchor="w")
+            tk.Label(c, text=val, font=("Segoe UI", 13, "bold"), bg=self.colors["surface"], fg=accent).pack(anchor="w")
+
+        # Desglose por Área (A, B, C, D)
+        area_box = ttk.LabelFrame(body, text=" Distribución por Área Académica ", padding=10)
+        area_box.pack(fill=tk.X, pady=(0, 10))
+        area_row = tk.Frame(area_box, bg=self.colors["surface"])
+        area_row.pack(fill=tk.X)
+        for ar in ("A", "B", "C", "D"):
+            cnt = stats["by_area"].get(ar, 0)
+            pct = (cnt * 100.0 / stats["total"]) if stats["total"] else 0.0
+            pill = tk.Frame(area_row, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=12, pady=6)
+            pill.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+            tk.Label(pill, text=f"Área {ar}", font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"]).pack(anchor="w")
+            tk.Label(pill, text=f"{cnt} postulantes ({pct:.1f}%)", font=("Segoe UI", 9), bg=self.colors["surface_alt"], fg="#0F172A").pack(anchor="w")
+
+        # Desglose por Escuela Profesional con filtro de Área
+        sch_box = ttk.LabelFrame(body, text=" Postulantes por Escuela Profesional ", padding=8)
+        sch_box.pack(fill=tk.BOTH, expand=True)
+
+        f_bar = tk.Frame(sch_box, bg=self.colors["surface"])
+        f_bar.pack(fill=tk.X, pady=(0, 6))
+        tk.Label(f_bar, text="Filtrar Área:", font=("Segoe UI", 9), bg=self.colors["surface"]).pack(side=tk.LEFT, padx=(0, 6))
+        st_area_var = tk.StringVar(value="Todas")
+        st_area_cb = ttk.Combobox(f_bar, textvariable=st_area_var, values=["Todas", "A", "B", "C", "D"], state="readonly", width=10)
+        st_area_cb.pack(side=tk.LEFT)
+
+        s_wrap = tk.Frame(sch_box, bg=self.colors["surface"])
+        s_wrap.pack(fill=tk.BOTH, expand=True)
+        scols = ("area", "code", "school", "opt1", "opt2", "pct")
+        stree = ttk.Treeview(s_wrap, columns=scols, show="headings")
+        for cid, txt, w, anch in [
+            ("area", "Área", 55, "center"),
+            ("code", "Código", 75, "center"),
+            ("school", "Escuela Profesional", 340, "w"),
+            ("opt1", "1.ª Opción", 95, "center"),
+            ("opt2", "2.ª Opción", 95, "center"),
+            ("pct", "% Total", 85, "center"),
+        ]:
+            stree.heading(cid, text=txt)
+            stree.column(cid, width=w, anchor=anch, stretch=(cid == "school"))
+        svsb = ttk.Scrollbar(s_wrap, orient="vertical", command=stree.yview)
+        stree.configure(yscrollcommand=svsb.set)
+        stree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        svsb.pack(side=tk.RIGHT, fill=tk.Y)
+
+        def _populate_schools(_e=None):
+            for it in stree.get_children():
+                stree.delete(it)
+            af = st_area_var.get()
+            for row in stats["by_school"]:
+                if af != "Todas" and row["area"] != af:
+                    continue
+                pct = (row["count_opt1"] * 100.0 / stats["total"]) if stats["total"] else 0.0
+                stree.insert(
+                    "",
+                    tk.END,
+                    values=(row["area"], row["career_code"], row["career"], row["count_opt1"], row["count_opt2"], f"{pct:.1f}%"),
+                )
+
+        st_area_cb.bind("<<ComboboxSelected>>", _populate_schools)
+        _populate_schools()
+
+    def _build_step3_frame(self, frame):
+        box = tk.Frame(frame, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=18, pady=12)
+        box.pack(fill=tk.BOTH, expand=True, pady=(4, 6))
+
+        # Barra inferior fija
         nav = tk.Frame(box, bg=self.colors["surface"])
-        nav.pack(fill=tk.X, side=tk.BOTTOM, pady=(18, 0))
+        nav.pack(fill=tk.X, side=tk.BOTTOM, pady=(10, 0))
         ttk.Button(nav, text="⬅️ Anterior: Paso 2", command=lambda: self._go_to_step(2)).pack(side=tk.LEFT)
         ttk.Button(nav, text="Siguiente: Paso 4 (Escanear y Calificar) ➡️", style="Primary.TButton", command=lambda: self._go_to_step(4)).pack(side=tk.RIGHT)
+
+        tk.Label(box, text="Paso 3 de 4 · Cuadro de Vacantes (Vista Previa Permanente)", font=("Segoe UI", 12, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
+
+        act_frame = tk.Frame(box, bg=self.colors["surface"])
+        act_frame.pack(fill=tk.X, pady=(6, 8))
+        ttk.Button(act_frame, text="🏛️ Cargar Vacantes (Excel/CSV)...", style="Primary.TButton", command=self.import_vacancies_action).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(act_frame, text="📄 Plantilla Vacantes", command=self.export_vacancies_template_action).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(act_frame, text="🗑️ Limpiar Vacantes", command=self.clear_vacancies_action).pack(side=tk.LEFT)
+
+        status_bar = tk.Frame(box, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=6)
+        status_bar.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(status_bar, textvariable=self.vacancies_status_var, font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"]).pack(side=tk.LEFT)
+        self.vacancies_kpi_extra_var = tk.StringVar(value="")
+        tk.Label(status_bar, textvariable=self.vacancies_kpi_extra_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface_alt"], fg="#065F46").pack(side=tk.RIGHT)
+
+        # Filtro rápido de vacantes
+        vfilt = tk.Frame(box, bg=self.colors["surface"])
+        vfilt.pack(fill=tk.X, pady=(0, 6))
+        self.vac_search_var = tk.StringVar(value="")
+        self.vac_area_filter_var = tk.StringVar(value="Todas")
+        self.vac_filter_count_var = tk.StringVar(value="0 escuelas · 0 vacantes")
+
+        tk.Label(vfilt, text="🔍 Buscar:", font=("Segoe UI", 9, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Entry(vfilt, textvariable=self.vac_search_var, width=28).pack(side=tk.LEFT, padx=(0, 10))
+        tk.Label(vfilt, text="Área:", font=("Segoe UI", 9), bg=self.colors["surface"]).pack(side=tk.LEFT, padx=(0, 4))
+        self.vac_area_combo = ttk.Combobox(vfilt, textvariable=self.vac_area_filter_var, values=["Todas", "A", "B", "C", "D"], state="readonly", width=8)
+        self.vac_area_combo.pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Button(vfilt, text="✕ Limpiar", command=self._reset_vacancies_filters).pack(side=tk.LEFT)
+        tk.Label(vfilt, textvariable=self.vac_filter_count_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface"], fg=self.colors["muted"]).pack(side=tk.RIGHT)
+
+        self.vac_search_var.trace_add("write", lambda *_: self._apply_vacancies_filters())
+        self.vac_area_combo.bind("<<ComboboxSelected>>", lambda _e: self._apply_vacancies_filters())
+
+        # Tabla permanente de vacantes cargadas
+        vtbl_wrap = tk.Frame(box, bg=self.colors["surface"])
+        vtbl_wrap.pack(fill=tk.BOTH, expand=True)
+
+        vcols = ("num", "area", "code", "abbr", "school", "seats", "min_score")
+        self.vacancies_tree = ttk.Treeview(vtbl_wrap, columns=vcols, show="headings")
+        for cid, title, width, anch in [
+            ("num", "#", 45, "center"),
+            ("area", "Área", 55, "center"),
+            ("code", "Código", 80, "center"),
+            ("abbr", "Siglas", 95, "center"),
+            ("school", "Escuela Profesional", 380, "w"),
+            ("seats", "Vacantes", 90, "center"),
+            ("min_score", "Nota Mín.", 90, "center"),
+        ]:
+            self.vacancies_tree.heading(cid, text=title)
+            self.vacancies_tree.column(cid, width=width, anchor=anch, stretch=(cid == "school"))
+
+        self.vacancies_tree.tag_configure("odd", background="#FFFFFF")
+        self.vacancies_tree.tag_configure("even", background="#F8FAFC")
+
+        v_vsb = ttk.Scrollbar(vtbl_wrap, orient="vertical", command=self.vacancies_tree.yview)
+        self.vacancies_tree.configure(yscrollcommand=v_vsb.set)
+        self.vacancies_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        v_vsb.pack(side=tk.RIGHT, fill=tk.Y)
+
+        self._vacancies_all_rows = []
+
+    def _reset_vacancies_filters(self):
+        self.vac_search_var.set("")
+        self.vac_area_filter_var.set("Todas")
+        self._apply_vacancies_filters()
+
+    def _refresh_vacancies_table(self):
+        if not hasattr(self, "vacancies_tree"):
+            return
+        rows = self.processor.get_all_vacancies()
+        self._vacancies_all_rows = rows
+        if rows:
+            by_a = {"A": 0, "B": 0, "C": 0, "D": 0}
+            for r in rows:
+                ar = (r.get("area") or "").upper()
+                if ar in by_a:
+                    by_a[ar] += r["seats"]
+            self.vacancies_kpi_extra_var.set(
+                f"Vacantes por Área → A:{by_a['A']}  B:{by_a['B']}  C:{by_a['C']}  D:{by_a['D']}  •  Nota Mín.: {self.processor.REGULATORY_MIN_SCORE:.1f}"
+            )
+        else:
+            self.vacancies_kpi_extra_var.set("Carga el Excel de vacantes para previsualizar el cuadro aquí")
+        self._apply_vacancies_filters()
+
+    def _apply_vacancies_filters(self):
+        if not hasattr(self, "vacancies_tree"):
+            return
+        q = (self.vac_search_var.get() or "").strip().lower()
+        area_f = self.vac_area_filter_var.get()
+        all_rows = getattr(self, "_vacancies_all_rows", [])
+
+        filtered = []
+        for r in all_rows:
+            if area_f and area_f != "Todas" and (r.get("area") or "").upper() != area_f:
+                continue
+            if q:
+                haystack = f"{r.get('career_code', '')} {r.get('career_abbr', '')} {r.get('career', '')} {r.get('area', '')}".lower()
+                if q not in haystack:
+                    continue
+            filtered.append(r)
+
+        for item in self.vacancies_tree.get_children():
+            self.vacancies_tree.delete(item)
+
+        seats_sum = 0
+        for idx, r in enumerate(filtered, start=1):
+            seats_sum += r["seats"]
+            tag = "even" if idx % 2 == 0 else "odd"
+            self.vacancies_tree.insert(
+                "",
+                tk.END,
+                values=(idx, r["area"], r["career_code"], r["career_abbr"], r["career"], r["seats"], f"{r['min_score']:.1f}"),
+                tags=(tag,),
+            )
+        self.vac_filter_count_var.set(f"Mostrando {len(filtered)} escuelas · {seats_sum} vacantes")
 
     def _build_step4_frame(self, frame):
         # Panel Ingesta Multi-PDF / Tandas
@@ -948,6 +1645,7 @@ class OMRApp:
             self.roster_status_var.set(f"✅ Padrón activo: {cnt} postulantes ({area_str})")
         else:
             self.roster_status_var.set("Sin padrón cargado (opcional, permite mostrar Nombres y Carrera)")
+        self._refresh_roster_table()
         self._refresh_wizard_indicators()
         self._refresh_key_matrix_and_preview()
 
@@ -1092,6 +1790,7 @@ class OMRApp:
             self.vacancies_status_var.set(f"✅ Cuadro activo: {cnt} escuelas ({total_seats} vacantes)")
         else:
             self.vacancies_status_var.set("Sin cuadro de vacantes (opcional, asigna Ingresó / Arrastre)")
+        self._refresh_vacancies_table()
         self._refresh_wizard_indicators()
         self._refresh_key_matrix_and_preview()
 

@@ -21,6 +21,8 @@ from omr_core import OMREngine
 from version import get_resource_path
 
 class OMRBatchProcessor:
+    REGULATORY_MIN_SCORE = 9.0
+
     def __init__(self, db_path="omr_results.db", template_json="template_coords.json", schools_json="unsaac_schools.json"):
         self.db_path = db_path
         self.engine = OMREngine(template_json)
@@ -620,6 +622,119 @@ class OMRBatchProcessor:
 
         return self.load_answer_keys() or {}, {}, warnings
 
+    def preview_single_key_from_omr(self, file_path, target_area="A", target_theme="P"):
+        """
+        Lee una Hoja Clave física escaneada (PDF o imagen) para previsualizarla ANTES de guardar
+        en una celda específica (Área, Tema). No modifica la base de datos.
+        """
+        norm_area = self._normalize_area(target_area) or "A"
+        norm_theme = str(target_theme or "P").strip().upper()
+        ext = os.path.splitext(file_path)[1].lower()
+        is_img = ext in ['.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.webp']
+        doc = None if is_img else fitz.open(file_path)
+        total_pages = 1 if is_img else len(doc)
+
+        candidates = []
+        warnings = []
+
+        try:
+            for page_idx in range(total_pages):
+                raw_img = self.rasterize_pdf_page(file_path, page_num=page_idx, dpi=300)
+                img_bgr, sheet_type = self.auto_orient_page(raw_img)
+                h, w = img_bgr.shape[:2]
+
+                aligned_r = None
+                if sheet_type == "single_half":
+                    markers = self.engine.find_fiducial_markers(img_bgr)
+                    if len(markers) == 4:
+                        pts = [(m[0], m[1]) for m in markers]
+                        aligned_r, _ = self.engine.align_quad(img_bgr, pts, out_w=1500, out_h=1500)
+                elif sheet_type == "full_sheet":
+                    cut_x = int((95.0 / 297.0) * w)
+                    right_half = img_bgr[:, cut_x:]
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    if len(m_right) == 4:
+                        pts_r = [(m[0], m[1]) for m in m_right]
+                        aligned_r, _ = self.engine.align_quad(right_half, pts_r, out_w=1500, out_h=1500)
+
+                if aligned_r is None:
+                    warnings.append(f"Página {page_idx + 1}: No se detectaron los 4 marcadores en la sección de respuestas.")
+                    continue
+
+                raw_ans = self.engine.read_answers_section(aligned_r)
+                detected_theme = raw_ans.get("_THEME_", "SIN_TEMA")
+                clean_ans = {}
+                blank_qs = []
+                multiple_qs = []
+                for qn in range(1, 81):
+                    qk = f"Q{qn:02d}"
+                    val = raw_ans.get(qk, "BLANK")
+                    if val in ("A", "B", "C", "D", "E"):
+                        clean_ans[qk] = val
+                    elif val == "MULTIPLE_MARK":
+                        multiple_qs.append(qk)
+                    else:
+                        blank_qs.append(qk)
+
+                candidates.append({
+                    "page_num": page_idx + 1,
+                    "detected_theme": detected_theme,
+                    "answers": clean_ans,
+                    "raw_answers": raw_ans,
+                    "valid_count": len(clean_ans),
+                    "blank_questions": blank_qs,
+                    "multiple_questions": multiple_qs,
+                })
+        finally:
+            if doc is not None:
+                doc.close()
+
+        if not candidates:
+            return {
+                "ok": False,
+                "target_area": norm_area,
+                "target_theme": norm_theme,
+                "detected_theme": "NO_DETECTADO",
+                "theme_mismatch": False,
+                "page_num": 1,
+                "total_pages": total_pages,
+                "answers": {},
+                "valid_count": 0,
+                "total_questions": 80,
+                "blank_questions": [f"Q{i:02d}" for i in range(1, 81)],
+                "multiple_questions": [],
+                "warnings": warnings or ["No se pudo leer ninguna hoja OMR válida en el archivo."],
+            }
+
+        # Si el PDF tiene varias páginas, priorizar la que coincide con el tema seleccionado
+        chosen = next((c for c in candidates if c["detected_theme"] == norm_theme), candidates[0])
+        det_theme = chosen["detected_theme"]
+        mismatch = (det_theme != norm_theme)
+        if det_theme in ("SIN_TEMA", "MULTIPLE_THEME"):
+            warnings.append(f"Tema en la hoja física: {det_theme}. Si confirmas, se guardará en Área {norm_area} · Tema {norm_theme}.")
+        elif mismatch:
+            warnings.append(f"La hoja física marca Tema '{det_theme}', pero seleccionaste Tema '{norm_theme}'. Verifica antes de guardar.")
+        if chosen["multiple_questions"]:
+            warnings.append(f"Doble marca detectada en {len(chosen['multiple_questions'])} pregunta(s): {', '.join(chosen['multiple_questions'][:10])}.")
+        if chosen["blank_questions"]:
+            warnings.append(f"{len(chosen['blank_questions'])} pregunta(s) sin marca válida: {', '.join(chosen['blank_questions'][:10])}.")
+
+        return {
+            "ok": chosen["valid_count"] > 0,
+            "target_area": norm_area,
+            "target_theme": norm_theme,
+            "detected_theme": det_theme,
+            "theme_mismatch": mismatch,
+            "page_num": chosen["page_num"],
+            "total_pages": total_pages,
+            "answers": chosen["answers"],
+            "valid_count": chosen["valid_count"],
+            "total_questions": 80,
+            "blank_questions": chosen["blank_questions"],
+            "multiple_questions": chosen["multiple_questions"],
+            "warnings": warnings,
+        }
+
     # ------------------------------------------------------------------
     # GESTIÓN DE PADRÓN OFICIAL DE POSTULANTES
     # ------------------------------------------------------------------
@@ -834,6 +949,92 @@ class OMRBatchProcessor:
         cnt = cur.fetchone()[0]
         conn.close()
         return cnt
+
+    def get_all_applicants(self):
+        """Retorna la lista completa de postulantes cargados en el padrón oficial."""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT dni, full_name, area, career_code, career, career_abbr,
+                   career_code_2, career_2, career_abbr_2, classroom
+            FROM applicants
+            ORDER BY area ASC, career ASC, full_name ASC
+        """)
+        rows = cur.fetchall()
+        conn.close()
+        return [
+            {
+                "dni": r[0] or "",
+                "full_name": r[1] or "",
+                "area": r[2] or "",
+                "career_code": r[3] or "",
+                "career": r[4] or "",
+                "career_abbr": r[5] or "",
+                "career_code_2": r[6] or "",
+                "career_2": r[7] or "",
+                "career_abbr_2": r[8] or "",
+                "classroom": r[9] or "",
+            }
+            for r in rows
+        ]
+
+    def get_applicants_statistics(self):
+        """Calcula estadísticas detalladas del padrón: total, por área, por escuela y 2.ª opción."""
+        applicants = self.get_all_applicants()
+        total = len(applicants)
+        by_area = {"A": 0, "B": 0, "C": 0, "D": 0}
+        other_area = 0
+        with_opt2 = 0
+        school_stats = {}
+
+        for a in applicants:
+            ar = (a["area"] or "").strip().upper()
+            if ar in by_area:
+                by_area[ar] += 1
+            else:
+                other_area += 1
+
+            c1_code = (a["career_code"] or "").strip().upper()
+            c1_name = (a["career"] or "SIN ESCUELA").strip()
+            k1 = (ar, c1_code, c1_name)
+            if k1 not in school_stats:
+                school_stats[k1] = {
+                    "area": ar,
+                    "career_code": c1_code,
+                    "career": c1_name,
+                    "count_opt1": 0,
+                    "count_opt2": 0,
+                }
+            school_stats[k1]["count_opt1"] += 1
+
+            c2_code = (a["career_code_2"] or "").strip().upper()
+            c2_name = (a["career_2"] or "").strip()
+            if c2_name or c2_code:
+                with_opt2 += 1
+                k2 = (ar, c2_code, c2_name or c2_code)
+                if k2 not in school_stats:
+                    school_stats[k2] = {
+                        "area": ar,
+                        "career_code": c2_code,
+                        "career": c2_name or c2_code,
+                        "count_opt1": 0,
+                        "count_opt2": 0,
+                    }
+                school_stats[k2]["count_opt2"] += 1
+
+        by_school = sorted(
+            school_stats.values(),
+            key=lambda x: (-x["count_opt1"], x["area"], x["career"]),
+        )
+        return {
+            "total": total,
+            "with_second_option": with_opt2,
+            "without_second_option": max(0, total - with_opt2),
+            "by_area": by_area,
+            "other_area": other_area,
+            "by_school": by_school,
+            "schools_count": sum(1 for s in by_school if s["count_opt1"] > 0),
+        }
 
     def clear_applicants(self):
         conn = sqlite3.connect(self.db_path)
@@ -1135,6 +1336,29 @@ class OMRBatchProcessor:
         cnt = cur.fetchone()[0]
         conn.close()
         return cnt
+
+    def get_all_vacancies(self):
+        """Retorna todas las vacantes cargadas ordenadas por Área y Escuela Profesional."""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT area, career_code, career_abbr, career, seats, min_score
+            FROM vacancies
+            ORDER BY area ASC, career ASC
+        """)
+        rows = cur.fetchall()
+        conn.close()
+        return [
+            {
+                "area": r[0] or "",
+                "career_code": r[1] or "",
+                "career_abbr": r[2] or "",
+                "career": r[3] or "",
+                "seats": int(r[4] or 0),
+                "min_score": float(r[5] if r[5] is not None else self.REGULATORY_MIN_SCORE),
+            }
+            for r in rows
+        ]
 
     def clear_vacancies(self):
         conn = sqlite3.connect(self.db_path)
