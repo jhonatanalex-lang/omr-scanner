@@ -191,11 +191,28 @@ def download_installer(
     return target_path
 
 
-def launch_installer(installer_path: str) -> None:
-    """Ejecuta el instalador descargado en un proceso independiente."""
+def launch_installer(installer_path: str, silent: bool = True) -> None:
+    """
+    Ejecuta el instalador descargado en un proceso independiente.
+    En Windows con silent=True, Inno Setup instala automáticamente sin pedir clics
+    (mostrando solo una breve barra de progreso con /SILENT) y vuelve a abrir la app al terminar.
+    """
     if not os.path.exists(installer_path):
         raise FileNotFoundError(f"Instalador no encontrado: {installer_path}")
     if os.name == "nt":
-        os.startfile(installer_path)
+        if silent:
+            subprocess.Popen(
+                [
+                    installer_path,
+                    "/SILENT",
+                    "/NORESTART",
+                    "/CLOSEAPPLICATIONS",
+                    "/SUPPRESSMSGBOXES",
+                    "/SP-",
+                ],
+                close_fds=True,
+            )
+        else:
+            os.startfile(installer_path)
     else:
         subprocess.Popen([installer_path], start_new_session=True)
