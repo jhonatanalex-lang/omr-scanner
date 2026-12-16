@@ -2084,11 +2084,66 @@ class OMRBatchProcessor:
         doc.close()
         return img
 
+    @staticmethod
+    def _markers_bbox(markers):
+        pts = [(m[0], m[1]) for m in markers]
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        return (max(xs) - min(xs)), (max(ys) - min(ys)), pts
+
+    @staticmethod
+    def _score_id_upright(aligned_bgr):
+        """
+        Evalúa qué tan derecha (0° vs 180°) está una mitad de Identificación alineada (800x1500).
+        En 0°:
+          - El encabezado superior (escudo + títulos + banners) es mucho más denso que el cuadro de firma inferior.
+          - La tira óptica antifraude + texto corre por el borde DERECHO (en 180° pasa al borde izquierdo).
+        """
+        gray = cv2.cvtColor(aligned_bgr, cv2.COLOR_BGR2GRAY)
+        dark = (gray < 185).astype(np.float32)
+        ah, aw = dark.shape
+        top_band = float(dark[int(ah * 0.02):int(ah * 0.18), int(aw * 0.15):int(aw * 0.85)].mean())
+        bot_band = float(dark[int(ah * 0.82):int(ah * 0.98), int(aw * 0.15):int(aw * 0.85)].mean())
+        left_edge = float(dark[int(ah * 0.15):int(ah * 0.85), int(aw * 0.02):int(aw * 0.10)].mean())
+        right_edge = float(dark[int(ah * 0.15):int(ah * 0.85), int(aw * 0.90):int(aw * 0.98)].mean())
+        return (top_band - bot_band) * 1.5 + (right_edge - left_edge) * 2.0
+
+    @staticmethod
+    def _score_answers_upright(aligned_bgr):
+        """
+        Evalúa qué tan derecha (0° vs 90°/180°/270°) está una mitad de Respuestas alineada (1500x1500).
+        En 0°:
+          - Existen 3 callejones verticales casi totalmente blancos entre las 4 columnas de preguntas.
+          - El margen izquierdo interno (x=0.02..0.09) es blanco, mientras el lado derecho (x=0.88..0.97) tiene la col. 4.
+          - El bloque de instrucciones inferior-izquierdo es mucho más denso que la zona superior-derecha de Tema.
+        """
+        gray = cv2.cvtColor(aligned_bgr, cv2.COLOR_BGR2GRAY)
+        dark = (gray < 185).astype(np.float32)
+        ah, aw = dark.shape
+        left_margin = float(dark[int(ah * 0.15):int(ah * 0.85), int(aw * 0.02):int(aw * 0.09)].mean())
+        right_col4 = float(dark[int(ah * 0.15):int(ah * 0.85), int(aw * 0.88):int(aw * 0.97)].mean())
+        top_hdr = float(dark[int(ah * 0.02):int(ah * 0.14), int(aw * 0.12):int(aw * 0.95)].mean())
+        bot_ftr = float(dark[int(ah * 0.88):int(ah * 0.98), int(aw * 0.12):int(aw * 0.95)].mean())
+        y1, y2 = int(ah * 0.16), int(ah * 0.83)
+        alley1 = float(dark[y1:y2, int(aw * 0.29):int(aw * 0.32)].mean())
+        alley2 = float(dark[y1:y2, int(aw * 0.52):int(aw * 0.55)].mean())
+        alley3 = float(dark[y1:y2, int(aw * 0.75):int(aw * 0.78)].mean())
+        alleys = (alley1 + alley2 + alley3) / 3.0
+        theme_tr = float(dark[int(ah * 0.07):int(ah * 0.13), int(aw * 0.65):int(aw * 0.96)].mean())
+        instr_bl = float(dark[int(ah * 0.87):int(ah * 0.93), int(aw * 0.04):int(aw * 0.35)].mean())
+        return (
+            (right_col4 - left_margin) * 2.0
+            + (instr_bl - theme_tr) * 1.2
+            + (top_hdr - bot_ftr) * 0.8
+            - alleys * 2.5
+        )
+
     def auto_orient_page(self, img_bgr):
         """
-        Detecta y corrige la orientación de una página escaneada (0°, 90°, 180°, 270°).
-        Garantiza que la ficha completa quede en horizontal (Landscape, w > h)
-        con Identificación a la izquierda y Respuestas a la derecha.
+        Detecta y corrige la orientación de una página escaneada en los 4 ángulos (0°, 90°, 180°, 270°):
+          - Hoja completa (A4 30/70): queda horizontal con Identificación a la izquierda y Respuestas a la derecha.
+          - Mitad de Identificación desglosada: queda vertical y derecha (escudo arriba, tira antifraude a la derecha).
+          - Mitad de Respuestas desglosada: queda derecha (escudo arriba, 4 columnas verticales).
         """
         h, w = img_bgr.shape[:2]
         rotations = [
@@ -2097,35 +2152,86 @@ class OMRBatchProcessor:
             (180, lambda img: cv2.rotate(img, cv2.ROTATE_180)),
             (270, lambda img: cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)),
         ]
-        
-        # Si la imagen viene en vertical (retrato, h > w), probar 90° y 270° primero
-        if h > w:
-            rotations = [rotations[1], rotations[3], rotations[0], rotations[2]]
-        
-        # 1. Probar si es una ficha completa (30% ID + 70% Respuestas)
-        for deg, rot_fn in rotations:
+
+        # Si la imagen viene en vertical (h > w), priorizar 90° y 270° al buscar hoja completa apaisada
+        full_rotations = [rotations[1], rotations[3], rotations[0], rotations[2]] if h > w else rotations
+
+        # 1. Probar si es una ficha completa (A4 297x210mm: relación cw/ch ~1.41, 30% ID + 70% Respuestas)
+        for deg, rot_fn in full_rotations:
             cand = rot_fn(img_bgr)
             ch, cw = cand.shape[:2]
-            if cw > ch:
+            aspect_wh = cw / max(ch, 1)
+            if 1.15 <= aspect_wh <= 1.75:
                 cut_x = int((95.0 / 297.0) * cw)
                 left_half = cand[:, :cut_x]
                 right_half = cand[:, cut_x:]
                 m_left = self.engine.find_fiducial_markers(left_half)
+                rec_left = getattr(self.engine, "last_markers_recovered", False)
                 m_right = self.engine.find_fiducial_markers(right_half)
-                if len(m_left) == 4 and len(m_right) == 4:
-                    if deg != 0:
-                        print(f"   [Auto-Orientación] Hoja completa reorientada automáticamente ({deg}°).")
-                    return cand, "full_sheet"
-                    
-        # 2. Si no es ficha completa, verificar si es una mitad individual desglosada
-        for deg, rot_fn in rotations:
-            cand = rot_fn(img_bgr)
-            markers = self.engine.find_fiducial_markers(cand)
-            if len(markers) == 4:
-                if deg != 0:
-                    print(f"   [Auto-Orientación] Ficha individual reorientada ({deg}°).")
-                return cand, "single_half"
-                
+                rec_right = getattr(self.engine, "last_markers_recovered", False)
+                if len(m_left) == 4 and len(m_right) == 4 and not (rec_left and rec_right):
+                    lbw, lbh, _ = self._markers_bbox(m_left)
+                    rbw, rbh, _ = self._markers_bbox(m_right)
+                    rw = cw - cut_x
+                    if (
+                        lbw < lbh * 0.70
+                        and rbw >= rbh * 0.70
+                        and lbh >= ch * 0.60
+                        and rbh >= ch * 0.60
+                        and lbw >= cut_x * 0.50
+                        and rbw >= rw * 0.60
+                    ):
+                        if deg != 0:
+                            print(f"   [Auto-Orientación] Hoja completa reorientada automáticamente ({deg}°).")
+                        return cand, "full_sheet"
+
+        # 2. Mitad individual desglosada (Identificación o Respuestas en 0°, 90°, 180° o 270°)
+        base_markers = self.engine.find_fiducial_markers(img_bgr)
+        if len(base_markers) != 4:
+            # Reintentar en 90° por si la geometría favoreció otra rotación
+            for deg, rot_fn in rotations[1:]:
+                cand_m = self.engine.find_fiducial_markers(rot_fn(img_bgr))
+                if len(cand_m) == 4:
+                    base_markers = cand_m
+                    break
+
+        if len(base_markers) == 4:
+            bw0, bh0, _ = self._markers_bbox(base_markers)
+            min_side = min(bw0, bh0)
+            max_side = max(bw0, bh0, 1)
+            is_id_half = (min_side / max_side) < 0.70
+
+            best_deg = 0
+            best_cand = None
+            best_score = -1e9
+
+            for deg, rot_fn in rotations:
+                cand = rot_fn(img_bgr)
+                ms = self.engine.find_fiducial_markers(cand)
+                if len(ms) != 4:
+                    continue
+                bw, bh, pts = self._markers_bbox(ms)
+                if is_id_half:
+                    # Identificación siempre debe quedar vertical (alto > ancho)
+                    if bw >= bh:
+                        continue
+                    aligned, _ = self.engine.align_quad(cand, pts, out_w=800, out_h=1500)
+                    sc = self._score_id_upright(aligned)
+                else:
+                    aligned, _ = self.engine.align_quad(cand, pts, out_w=1500, out_h=1500)
+                    sc = self._score_answers_upright(aligned)
+
+                if sc > best_score:
+                    best_score = sc
+                    best_deg = deg
+                    best_cand = cand
+
+            if best_cand is not None:
+                if best_deg != 0:
+                    kind_lbl = "Identificación" if is_id_half else "Respuestas"
+                    print(f"   [Auto-Orientación] Ficha individual ({kind_lbl}) reorientada automáticamente ({best_deg}°).")
+                return best_cand, "single_half"
+
         return img_bgr, "unknown"
 
     def _decode_barcode(self, img):
