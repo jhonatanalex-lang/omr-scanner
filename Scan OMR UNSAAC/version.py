@@ -7,7 +7,7 @@ import os
 import sys
 
 APP_NAME = "Scan OMR UNSAAC"
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 APP_PUBLISHER = "Admisión UNSAAC"
 GITHUB_OWNER = "jhonatanalex-lang"
 GITHUB_REPO = "omr-scanner"

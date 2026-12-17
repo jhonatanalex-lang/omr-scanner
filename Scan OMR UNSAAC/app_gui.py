@@ -338,6 +338,7 @@ class OMRApp:
             audit_count = len(self.processor.get_audit_log())
             self.incidents_btn.config(text=f"⚠️ Incidencias de Escaneo ({inc_count})")
             self.audit_log_btn.config(text=f"📜 Bitácora Cambios ({audit_count})")
+        self._refresh_match_cards()
         self._go_to_step(1)
 
     def _build_step1_frame(self, frame):
@@ -1485,33 +1486,85 @@ class OMRApp:
         self.vac_filter_count_var.set(f"Mostrando {len(filtered)} escuelas · {seats_sum} vacantes")
 
     def _build_step4_frame(self, frame):
-        # Panel Ingesta Multi-PDF / Tandas
-        batch_frame = ttk.LabelFrame(frame, text=" Paso 4 de 4: Ingesta de Fichas Escaneadas (Múltiples PDF / Tandas) ", padding=8)
+        # Panel Ingesta en 3 Bloques: Identificación, Respuestas y Match/A4 Completa
+        batch_frame = ttk.LabelFrame(frame, text=" Paso 4 de 4: Escaneo por Tipo de Ficha, Match y Calificación ", padding=8)
         batch_frame.pack(fill=tk.X, pady=(0, 8))
 
-        row2 = ttk.Frame(batch_frame)
-        row2.pack(fill=tk.X, pady=2)
-        ttk.Label(row2, text="Archivos:").pack(side=tk.LEFT, padx=(0, 5))
-        ttk.Entry(row2, textvariable=self.file_path_var, width=30).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
+        self.id_card_stats_var = tk.StringVar(value="Leídas: 0  •  En Padrón: 0  •  DNI Dudoso: 0")
+        self.ans_card_stats_var = tk.StringVar(value="Leídas: 0  •  Sin Tema: 0")
+        self.match_card_stats_var = tk.StringVar(value="Match: 0  •  Solo ID: 0  •  Solo Resp.: 0  •  Fraude: 0")
 
-        ttk.Label(row2, text="Área Lote:").pack(side=tk.LEFT, padx=(0, 4))
+        cards_row = tk.Frame(batch_frame, bg=self.colors["surface"])
+        cards_row.pack(fill=tk.X, pady=(0, 6))
+        for col_i in range(3):
+            cards_row.grid_columnconfigure(col_i, weight=1, uniform="step4cards")
+
+        # Bloque 1: Identificación (30%)
+        c1 = tk.Frame(cards_row, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=8)
+        c1.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        tk.Label(c1, text="1. 🪪 Fichas de Identificación", font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"]).pack(anchor="w")
+        tk.Label(c1, textvariable=self.id_card_stats_var, font=("Segoe UI", 8), bg=self.colors["surface_alt"], fg=self.colors["muted"]).pack(anchor="w", pady=(2, 6))
+        self.btn_load_id = ttk.Button(
+            c1,
+            text="🪪 Cargar PDF Identificación...",
+            style="Primary.TButton",
+            command=lambda: self.open_pdf_queue_modal(scan_mode="id"),
+        )
+        self.btn_load_id.pack(anchor="w")
+
+        # Bloque 2: Respuestas (70%)
+        c2 = tk.Frame(cards_row, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=8)
+        c2.grid(row=0, column=1, sticky="nsew", padx=3)
+        tk.Label(c2, text="2. 📝 Fichas de Respuestas", font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"]).pack(anchor="w")
+        tk.Label(c2, textvariable=self.ans_card_stats_var, font=("Segoe UI", 8), bg=self.colors["surface_alt"], fg=self.colors["muted"]).pack(anchor="w", pady=(2, 6))
+        self.btn_load_ans = ttk.Button(
+            c2,
+            text="📝 Cargar PDF Respuestas...",
+            style="Primary.TButton",
+            command=lambda: self.open_pdf_queue_modal(scan_mode="answers"),
+        )
+        self.btn_load_ans.pack(anchor="w")
+
+        # Bloque 3: Match, Hoja A4 Completa y Calificación
+        c3 = tk.Frame(cards_row, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=8)
+        c3.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
+        tk.Label(c3, text="3. 🔗 Match / Hoja A4 Completa", font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg="#065F46").pack(anchor="w")
+        self.match_stats_lbl = tk.Label(c3, textvariable=self.match_card_stats_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"])
+        self.match_stats_lbl.pack(anchor="w", pady=(2, 6))
+
+        c3_btns = tk.Frame(c3, bg=self.colors["surface_alt"])
+        c3_btns.pack(fill=tk.X)
+        self.btn_load_full = ttk.Button(
+            c3_btns,
+            text="📄 Hoja A4 Completa...",
+            command=lambda: self.open_pdf_queue_modal(scan_mode="full"),
+        )
+        self.btn_load_full.pack(side=tk.LEFT, padx=(0, 5))
+        self.process_btn = ttk.Button(
+            c3_btns,
+            text="⚡ Calificar",
+            style="Success.TButton",
+            command=self.recalculate_or_process_action,
+        )
+        self.process_btn.pack(side=tk.LEFT, padx=(0, 5))
+        ttk.Button(c3_btns, text="🗑️ Lote", command=self.clear_batch_only_action).pack(side=tk.LEFT)
+
+        # Fila inferior de control: Área + Progreso + Estado
+        ctrl_row = tk.Frame(batch_frame, bg=self.colors["surface"])
+        ctrl_row.pack(fill=tk.X, pady=(2, 0))
+        tk.Label(ctrl_row, text="Área Lote:", font=("Segoe UI", 8, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(side=tk.LEFT, padx=(0, 4))
         area_combo = ttk.Combobox(
-            row2,
+            ctrl_row,
             textvariable=self.batch_area_var,
             values=["AUTO (Padrón)", "Área A", "Área B", "Área C", "Área D"],
             state="readonly",
             width=14,
         )
-        area_combo.pack(side=tk.LEFT, padx=(0, 6))
-
-        ttk.Button(row2, text="📂 Seleccionar PDFs...", command=self.browse_pdf).pack(side=tk.LEFT, padx=(0, 6))
-        self.process_btn = ttk.Button(row2, text="▶ Calificar Lote", style="Primary.TButton", command=self.start_processing)
-        self.process_btn.pack(side=tk.LEFT)
-
-        self.progress_bar = ttk.Progressbar(batch_frame, mode="determinate")
-        self.progress_bar.pack(fill=tk.X, pady=(6, 0))
-        self.status_lbl = ttk.Label(batch_frame, text="Listo para procesar.")
-        self.status_lbl.pack(anchor="w", pady=(3, 0))
+        area_combo.pack(side=tk.LEFT, padx=(0, 10))
+        self.progress_bar = ttk.Progressbar(ctrl_row, mode="determinate")
+        self.progress_bar.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+        self.status_lbl = ttk.Label(ctrl_row, text="Listo para escanear Identificaciones, Respuestas o Hojas A4 Completas.", style="Card.TLabel")
+        self.status_lbl.pack(side=tk.RIGHT)
 
         # Panel Resultados Consolidados
         results_frame = ttk.LabelFrame(frame, text=" Resultados Consolidados ", padding=8)
@@ -2163,18 +2216,111 @@ class OMRApp:
             self.file_path_var.set(f"[{len(self.selected_files)} archivos] {names_preview}")
 
     def browse_pdf(self):
-        self.open_pdf_queue_modal()
+        self.open_pdf_queue_modal(scan_mode="full")
 
-    def open_pdf_queue_modal(self):
+    def _refresh_match_cards(self):
+        if not hasattr(self, "id_card_stats_var"):
+            return
+        try:
+            s = self.processor.get_batch_match_summary()
+        except Exception:
+            return
+        if s["has_roster"]:
+            self.id_card_stats_var.set(
+                f"Leídas: {s['id_count']}  •  En Padrón: {s['id_in_roster']}  •  DNI Dudoso: {s['id_dni_issues']}"
+            )
+        else:
+            self.id_card_stats_var.set(
+                f"Leídas: {s['id_count']}  •  DNI Dudoso: {s['id_dni_issues']}  (Sin Padrón)"
+            )
+        self.ans_card_stats_var.set(
+            f"Leídas: {s['ans_count']}  •  Sin Tema / Doble: {s['ans_no_theme']}"
+        )
+        self.match_card_stats_var.set(
+            f"✅ Match: {s['matched_count']}  •  Solo ID: {s['only_id_count']}  •  Solo Resp.: {s['only_ans_count']}  •  Fraude: {s['fraud_count']}"
+        )
+        if hasattr(self, "match_stats_lbl"):
+            self.match_stats_lbl.config(
+                fg="#B91C1C" if s["fraud_count"] > 0 else ("#065F46" if s["matched_count"] > 0 else self.colors["navy"])
+            )
+
+    def clear_batch_only_action(self):
+        """Reinicia únicamente el lote del Paso 4 conservando Claves, Padrón y Vacantes."""
+        if not messagebox.askyesno(
+            "Limpiar Lote del Paso 4",
+            "Se borrarán las fichas escaneadas (Identificaciones, Respuestas), resultados, incidencias y bitácora del lote actual.\n\n"
+            "Se CONSERVARÁN intactos tus Claves (Paso 1), Padrón (Paso 2) y Vacantes (Paso 3).\n\n"
+            "¿Deseas limpiar el lote actual?"
+        ):
+            return
+        self.processor.reset_database()
+        self.last_results = []
+        self.selected_files = []
+        self.file_path_var.set("")
+        self.progress_bar["value"] = 0
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        self.incidents_btn.config(text="⚠️ Incidencias de Escaneo (0)")
+        self.audit_log_btn.config(text="📜 Bitácora Cambios (0)")
+        self.status_lbl.config(text="Lote limpiado. Claves, Padrón y Vacantes conservados.")
+        self._refresh_match_cards()
+        self._refresh_wizard_indicators()
+        self.toast.show("Lote limpiado", "Claves, Padrón y Vacantes se conservaron intactos.", kind="info")
+
+    def recalculate_or_process_action(self):
+        """Concilia y califica el lote acumulado (Identificaciones + Respuestas) con las claves vigentes."""
+        summary = self.processor.get_batch_match_summary()
+        if summary["id_count"] == 0 and summary["ans_count"] == 0:
+            messagebox.showinfo(
+                "Sin Fichas Escaneadas",
+                "Aún no has cargado fichas.\n\n"
+                "Usa los botones:\n"
+                "• '1. Cargar PDF Identificación' + '2. Cargar PDF Respuestas' (fichas desglosadas), o\n"
+                "• '3. Hoja A4 Completa' (fichas sin cortar)."
+            )
+            return
+        if summary["ans_count"] > 0 and (not hasattr(self, "teacher_key") or not self.teacher_key):
+            messagebox.showwarning(
+                "Sin Claves de Respuesta (Paso 1)",
+                "Hay fichas de Respuestas cargadas pero aún no hay Claves oficiales en el Paso 1.\n"
+                "Ve al Paso 1 para cargar las claves antes de calificar."
+            )
+            self._go_to_step(1)
+            return
+        self.recalculate_batch_action()
+
+    def open_pdf_queue_modal(self, scan_mode="full"):
+        mode_meta = {
+            "id": (
+                "Cargar Fichas de Identificación (PDF / Imágenes)",
+                "🪪 Cola de Fichas de Identificación (30%)",
+                "Arrastra o agrega uno o más PDFs de Identificación. Se acumularán y cruzarán contra el Padrón Oficial sin borrar Respuestas.",
+                "▶ Procesar Identificaciones",
+            ),
+            "answers": (
+                "Cargar Fichas de Respuestas (PDF / Imágenes)",
+                "📝 Cola de Fichas de Respuestas (70%)",
+                "Arrastra o agrega uno o más PDFs de Respuestas. Se emparejarán automáticamente con las Identificaciones y se calificarán.",
+                "▶ Procesar y Calificar Respuestas",
+            ),
+            "full": (
+                "Cargar Hojas A4 Completas sin Desglosar (PDF / Imágenes)",
+                "📄 Cola de Hojas A4 Completas (Identificación + Respuestas juntas)",
+                "Arrastra o agrega PDFs de hojas enteras sin cortar (o tandas mixtas). El sistema detectará ambas mitades y conciliará al instante.",
+                "▶ Procesar y Calificar Lote A4",
+            ),
+        }
+        win_title, hdr_title, hdr_sub, action_lbl = mode_meta.get(scan_mode, mode_meta["full"])
+
         win = tk.Toplevel(self.root)
-        win.title("Gestor de Archivos Escaneados (PDF / Imágenes)")
+        win.title(win_title)
         win.geometry("960x640")
         win.minsize(860, 560)
         win.configure(bg=self.colors["bg"])
         win.transient(self.root)
         win.grab_set()
 
-        queue_files = [p for p in getattr(self, "selected_files", []) if p and os.path.exists(p)]
+        queue_files = []
         meta_cache = {}
 
         def get_file_meta(fpath):
@@ -2194,9 +2340,10 @@ class OMRApp:
 
         hdr = tk.Frame(win, bg=self.colors["surface"], highlightbackground=self.colors["border"], highlightthickness=1, padx=14, pady=10)
         hdr.pack(side=tk.TOP, fill=tk.X, padx=12, pady=(12, 8))
-        tk.Label(hdr, text="Cola de PDFs e Imágenes para Calificar", font=("Segoe UI", 11, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
+        tk.Label(hdr, text=hdr_title, font=("Segoe UI", 11, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w")
+        tk.Label(hdr, text=hdr_sub, font=("Segoe UI", 8), bg=self.colors["surface"], fg=self.colors["muted"]).pack(anchor="w", pady=(2, 2))
         summary_var = tk.StringVar(value="")
-        tk.Label(hdr, textvariable=summary_var, font=("Segoe UI", 9), bg=self.colors["surface"], fg=self.colors["muted"]).pack(anchor="w", pady=(2, 0))
+        tk.Label(hdr, textvariable=summary_var, font=("Segoe UI", 9, "bold"), bg=self.colors["surface"], fg="#065F46").pack(anchor="w", pady=(2, 0))
 
         # Empacar barra inferior ANTES del PanedWindow para que los botones nunca se oculten
         btns = tk.Frame(win, bg=self.colors["bg"], padx=12, pady=10)
@@ -2327,41 +2474,54 @@ class OMRApp:
         q_tree.bind("<<TreeviewSelect>>", show_preview)
         prev_box.bind("<Configure>", show_preview)
 
-        def confirm_only():
-            self.selected_files = list(queue_files)
-            self._sync_file_path_display()
-            win.destroy()
+        def _add_paths(paths):
+            added = False
+            valid_exts = (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif")
+            for f in paths:
+                if f and os.path.exists(f) and os.path.splitext(f)[1].lower() in valid_exts:
+                    if f not in queue_files:
+                        queue_files.append(f)
+                        added = True
+            if added:
+                refresh_queue(select_last=True)
 
         def confirm_and_grade():
             if not queue_files:
-                messagebox.showwarning("Cola Vacía", "Agrega al menos un archivo PDF o imagen antes de calificar.", parent=win)
+                messagebox.showwarning("Cola Vacía", "Agrega o arrastra al menos un archivo PDF o imagen antes de procesar.", parent=win)
                 return
-            self.selected_files = list(queue_files)
+            chosen = list(queue_files)
+            self.selected_files = chosen
             self._sync_file_path_display()
             win.destroy()
-            self.start_processing()
+            # En modo ID o Respuestas se acumula automáticamente para emparejar con la otra mitad
+            reset_flag = False if scan_mode in ("id", "answers") else None
+            self.start_processing(reset_batch=reset_flag, scan_mode=scan_mode, explicit_files=chosen)
 
         ttk.Button(btns, text="Cancelar", command=win.destroy).pack(side=tk.LEFT)
-        ttk.Button(btns, text="▶ Confirmar y Calificar Lote", style="Primary.TButton", command=confirm_and_grade).pack(side=tk.RIGHT)
-        ttk.Button(btns, text="✅ Guardar Cola (Sin calificar aún)", command=confirm_only).pack(side=tk.RIGHT, padx=(0, 8))
+        ttk.Button(btns, text=action_lbl, style="Primary.TButton", command=confirm_and_grade).pack(side=tk.RIGHT)
 
+        enable_file_drop(win, _add_paths)
         refresh_queue()
 
-    def start_processing(self, reset_batch=None):
-        raw_text = self.file_path_var.get().strip()
-        if self.selected_files and (raw_text.startswith("[") or raw_text == self.selected_files[0]):
-            file_paths = list(self.selected_files)
-        elif raw_text:
-            file_paths = [raw_text]
+    def start_processing(self, reset_batch=None, scan_mode="auto", explicit_files=None):
+        if explicit_files is not None:
+            file_paths = list(explicit_files)
         else:
-            file_paths = []
+            raw_text = self.file_path_var.get().strip()
+            if self.selected_files and (raw_text.startswith("[") or raw_text == self.selected_files[0]):
+                file_paths = list(self.selected_files)
+            elif raw_text:
+                file_paths = [raw_text]
+            else:
+                file_paths = []
 
         valid_paths = [p for p in file_paths if p and os.path.exists(p)]
         if not valid_paths or len(valid_paths) != len(file_paths):
             messagebox.showwarning("Archivo no encontrado", "Por favor selecciona uno o más archivos PDF/imagen válidos.")
             return
 
-        if not hasattr(self, "teacher_key") or not self.teacher_key:
+        # Solo exigir Claves si se van a procesar Respuestas o Hoja Completa (para Identificación sola NO se requieren claves aún)
+        if scan_mode != "id" and (not hasattr(self, "teacher_key") or not self.teacher_key):
             messagebox.showwarning(
                 "Sin Claves de Respuesta (Paso 1)",
                 "No hay claves de respuesta cargadas.\n\n"
@@ -2370,7 +2530,7 @@ class OMRApp:
             self._go_to_step(1)
             return
 
-        if self._get_batch_area_code() == "AUTO" and self.processor.get_applicants_count() == 0:
+        if scan_mode != "id" and self._get_batch_area_code() == "AUTO" and self.processor.get_applicants_count() == 0:
             if not messagebox.askyesno(
                 "Área AUTO sin Padrón (Paso 2)",
                 "El Área Lote está en 'AUTO (Padrón)' pero no hay Padrón cargado; el sistema usará Área A por defecto.\n"
@@ -2380,10 +2540,12 @@ class OMRApp:
                 return
 
         if reset_batch is None:
-            if getattr(self, "last_results", []):
+            summary = self.processor.get_batch_match_summary()
+            has_existing = (summary["id_count"] > 0 or summary["ans_count"] > 0 or bool(getattr(self, "last_results", [])))
+            if has_existing:
                 ans = messagebox.askyesnocancel(
                     "Lote Existente",
-                    "Ya hay resultados en el lote actual.\n\n"
+                    "Ya hay fichas escaneadas en el lote actual.\n\n"
                     "• Sí = AGREGAR estos archivos como una nueva tanda al lote actual\n"
                     "• No = Iniciar un LOTE NUEVO (reemplaza lo anterior)\n"
                     "• Cancelar = No procesar"
@@ -2394,12 +2556,17 @@ class OMRApp:
             else:
                 reset_batch = True
 
-        self.process_btn.config(state=tk.DISABLED)
-        action_txt = "Nuevo Lote" if reset_batch else "Agregando Tanda"
-        self.status_lbl.config(text=f"{action_txt}: procesando {len(valid_paths)} archivo(s) con OpenCV y SQLite...")
+        for b_name in ("process_btn", "btn_load_id", "btn_load_ans", "btn_load_full"):
+            if hasattr(self, b_name):
+                getattr(self, b_name).config(state=tk.DISABLED)
+
+        mode_labels = {"id": "Identificaciones", "answers": "Respuestas", "full": "Hojas A4 Completas", "auto": "Fichas OMR"}
+        mode_lbl = mode_labels.get(scan_mode, "Fichas OMR")
+        action_txt = "Nuevo Lote" if reset_batch else f"Agregando {mode_lbl}"
+        self.status_lbl.config(text=f"{action_txt}: procesando {len(valid_paths)} archivo(s)...")
         self.progress_bar["value"] = 10
 
-        threading.Thread(target=self._process_worker, args=(valid_paths, reset_batch), daemon=True).start()
+        threading.Thread(target=self._process_worker, args=(valid_paths, reset_batch, scan_mode), daemon=True).start()
 
     def _get_batch_area_code(self):
         area_sel = self.batch_area_var.get()
@@ -2407,7 +2574,7 @@ class OMRApp:
 
     def _regrade_current_batch(self, show_incident_alert=False):
         results = self.processor.reconcile_and_grade(
-            self.teacher_key,
+            self.teacher_key or {},
             score_correct=float(self.correct_score_var.get()),
             score_incorrect=float(self.incorrect_score_var.get()),
             score_blank=float(self.blank_score_var.get()),
@@ -2417,7 +2584,7 @@ class OMRApp:
         self._update_table(results, show_incident_alert=show_incident_alert)
         return results
 
-    def _process_worker(self, file_paths, reset_batch=True):
+    def _process_worker(self, file_paths, reset_batch=True, scan_mode="auto"):
         try:
             if reset_batch:
                 self.processor.reset_database()
@@ -2438,14 +2605,14 @@ class OMRApp:
                         ),
                     )
 
-                self.processor.process_scanned_pdf(fpath, progress_callback=update_progress)
+                self.processor.process_scanned_pdf(fpath, progress_callback=update_progress, expected_kind=scan_mode)
 
             # Conciliar y Calificar todo el lote acumulado
-            self.root.after(0, lambda: self.status_lbl.configure(text="Conciliando identificaciones y calificando..."))
+            self.root.after(0, lambda: self.status_lbl.configure(text="Conciliando identificaciones, Match y calificando..."))
             self.root.after(0, lambda: self.progress_bar.configure(value=88))
 
             results = self.processor.reconcile_and_grade(
-                self.teacher_key,
+                self.teacher_key or {},
                 score_correct=float(self.correct_score_var.get()),
                 score_incorrect=float(self.incorrect_score_var.get()),
                 score_blank=float(self.blank_score_var.get()),
@@ -2455,9 +2622,13 @@ class OMRApp:
             self.root.after(0, lambda res=results: self._update_table(res, show_incident_alert=True))
         except Exception as err:
             err_msg = str(err)
-            self.root.after(0, lambda: messagebox.showerror("Error al Calificar", err_msg))
+            self.root.after(0, lambda: messagebox.showerror("Error al Procesar", err_msg))
         finally:
-            self.root.after(0, lambda: self.process_btn.config(state=tk.NORMAL))
+            def _reenable():
+                for b_name in ("process_btn", "btn_load_id", "btn_load_ans", "btn_load_full"):
+                    if hasattr(self, b_name):
+                        getattr(self, b_name).config(state=tk.NORMAL)
+            self.root.after(0, _reenable)
 
     def _update_table(self, results, show_incident_alert=False):
         self.last_results = list(results or [])
@@ -2467,6 +2638,7 @@ class OMRApp:
         audit_count = len(self.processor.get_audit_log())
         self.incidents_btn.config(text=f"⚠️ Incidencias de Escaneo ({inc_count})")
         self.audit_log_btn.config(text=f"📜 Bitácora Cambios ({audit_count})")
+        self._refresh_match_cards()
         self.status_lbl.config(
             text=f"Finalizado. {len(results)} registros consolidados | {inc_count} incidencia(s) | {audit_count} corrección(es) auditada(s)."
         )
@@ -3175,6 +3347,7 @@ class OMRApp:
             self._refresh_key_status_label()
             self._refresh_roster_status_label()
             self._refresh_vacancies_status_label()
+            self._refresh_match_cards()
             self._go_to_step(1)
 
             backup_msg = f"\n\nRespaldo guardado en:\n{backup_path}" if backup_path else ""

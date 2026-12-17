@@ -2334,12 +2334,85 @@ class OMRBatchProcessor:
         )
         return False
 
-    def process_scanned_pdf(self, pdf_path, progress_callback=None):
+    def get_batch_match_summary(self):
+        """
+        Retorna el resumen en tiempo real de fichas escaneadas y su emparejamiento (Match):
+        Identificaciones, Respuestas, cruce con Padrón, emparejadas, sueltas y alertas de fraude.
+        """
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+
+        cur.execute("SELECT sheet_code, student_id, sync_id FROM identification_sheets")
+        id_rows = cur.fetchall()
+        cur.execute("SELECT sheet_code, answers_json, sync_id FROM answer_sheets")
+        ans_rows = cur.fetchall()
+        cur.execute("SELECT COUNT(*) FROM applicants")
+        has_roster = int(cur.fetchone()[0] or 0) > 0
+
+        id_map = {r[0]: (r[1] or "", r[2]) for r in id_rows}
+        ans_map = {}
+        for sc, ajson, sync in ans_rows:
+            try:
+                tm = (json.loads(ajson or "{}") or {}).get("_THEME_", "SIN_TEMA")
+            except Exception:
+                tm = "SIN_TEMA"
+            ans_map[sc] = (tm or "SIN_TEMA", sync)
+
+        id_in_roster = 0
+        id_dni_issues = 0
+        for _sc, sid, _sync in id_rows:
+            sid_s = str(sid or "").strip()
+            if not sid_s or "?" in sid_s or len(sid_s) != 8 or not sid_s.isdigit():
+                id_dni_issues += 1
+            elif has_roster:
+                info = self.lookup_applicant(sid_s, cur)
+                if info.get("applicant_status") == "MATCH_OK":
+                    id_in_roster += 1
+                else:
+                    id_dni_issues += 1
+
+        ans_no_theme = sum(
+            1 for tm, _sync in ans_map.values()
+            if tm not in self.VALID_THEMES
+        )
+
+        id_codes = set(id_map.keys())
+        ans_codes = set(ans_map.keys())
+        matched_codes = id_codes & ans_codes
+        only_id = id_codes - ans_codes
+        only_ans = ans_codes - id_codes
+
+        fraud_count = 0
+        for sc in matched_codes:
+            s_l = id_map[sc][1]
+            s_r = ans_map[sc][1]
+            if s_l is not None and s_r is not None and s_l != s_r:
+                fraud_count += 1
+
+        conn.close()
+        return {
+            "id_count": len(id_rows),
+            "id_in_roster": id_in_roster,
+            "id_dni_issues": id_dni_issues,
+            "has_roster": has_roster,
+            "ans_count": len(ans_rows),
+            "ans_no_theme": ans_no_theme,
+            "matched_count": len(matched_codes),
+            "only_id_count": len(only_id),
+            "only_ans_count": len(only_ans),
+            "fraud_count": fraud_count,
+        }
+
+    def process_scanned_pdf(self, pdf_path, progress_callback=None, expected_kind="auto"):
         """
         Procesa un archivo PDF o imagen escaneada (de 1 o N páginas) que contiene fichas OMR.
-        Detecta automáticamente rotación, ficha completa vs mitad individual,
-        y registra incidencias si alguna página no se logra leer.
+        expected_kind:
+          - 'auto': detecta automáticamente hoja completa A4 o mitad individual (ID / Respuestas).
+          - 'id': espera fichas de Identificación (advierte si se subió una de Respuestas por error).
+          - 'answers': espera fichas de Respuestas (advierte si se subió una de Identificación por error).
+          - 'full': espera hojas A4 completas sin desglosar (acepta también mitades si hubiera).
         """
+        kind = (expected_kind or "auto").strip().lower()
         source_name = os.path.basename(pdf_path)
         ext = os.path.splitext(pdf_path)[1].lower()
         is_image_file = ext in ['.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.webp']
@@ -2350,7 +2423,7 @@ class OMRBatchProcessor:
             doc = fitz.open(pdf_path)
             total_pages = len(doc)
 
-        print(f"Iniciando procesamiento de archivo escaneado: {pdf_path} ({total_pages} página(s))...")
+        print(f"Iniciando procesamiento ({kind}) de archivo escaneado: {pdf_path} ({total_pages} página(s))...")
 
         for page_idx in range(total_pages):
             page_num = page_idx + 1
@@ -2367,13 +2440,24 @@ class OMRBatchProcessor:
                 print(f"   ⚠️ [Pág {page_num}] Incidencia registrada: No se detectaron marcadores fiduciarios.")
             elif sheet_type == "single_half":
                 markers = self.engine.find_fiducial_markers(img_bgr)
-                pts = [(m[0], m[1]) for m in markers]
-                xs = [p[0] for p in pts]
-                ys = [p[1] for p in pts]
-                bw = max(xs) - min(xs)
-                bh = max(ys) - min(ys)
+                bw, bh, _ = self._markers_bbox(markers)
+                is_id_page = (bw < bh * 0.70)
 
-                if bw < bh * 0.7:
+                if kind == "id" and not is_id_page:
+                    self.register_incident(
+                        page_num, "Identificación Individual",
+                        f"Se esperaba ficha de Identificación, pero la pág. {page_num} de {source_name} corresponde a Respuestas (revisa el lote).",
+                        img_bgr
+                    )
+                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Identificación y llegó Respuestas.")
+                elif kind == "answers" and is_id_page:
+                    self.register_incident(
+                        page_num, "Respuestas Individuales",
+                        f"Se esperaba ficha de Respuestas, pero la pág. {page_num} de {source_name} corresponde a Identificación (revisa el lote).",
+                        img_bgr
+                    )
+                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Respuestas y llegó Identificación.")
+                elif is_id_page:
                     self._process_id_region(img_bgr, markers, page_num, "Identificación Individual", source_file=source_name)
                 else:
                     self._process_answers_region(img_bgr, markers, page_num, "Respuestas Individuales", source_file=source_name)
@@ -2382,11 +2466,18 @@ class OMRBatchProcessor:
                 left_half = img_bgr[:, :cut_x]
                 right_half = img_bgr[:, cut_x:]
 
-                m_left = self.engine.find_fiducial_markers(left_half)
-                self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
+                if kind == "id":
+                    m_left = self.engine.find_fiducial_markers(left_half)
+                    self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
+                elif kind == "answers":
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
+                else:
+                    m_left = self.engine.find_fiducial_markers(left_half)
+                    self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
 
-                m_right = self.engine.find_fiducial_markers(right_half)
-                self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
 
             if progress_callback:
                 progress_callback(page_num, total_pages)
