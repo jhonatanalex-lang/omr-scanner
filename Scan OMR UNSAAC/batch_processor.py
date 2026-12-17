@@ -8,10 +8,13 @@ Utiliza:
 
 import sqlite3
 import json
+import hashlib
 import os
 import re
 import shutil
+import threading
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import fitz # PyMuPDF
 import cv2
@@ -25,6 +28,7 @@ class OMRBatchProcessor:
 
     def __init__(self, db_path="omr_results.db", template_json="template_coords.json", schools_json="unsaac_schools.json"):
         self.db_path = db_path
+        self._db_lock = threading.Lock()
         self.engine = OMREngine(template_json)
         self.schools_list = []
         self.schools_by_code = {}
@@ -259,21 +263,36 @@ class OMRBatchProcessor:
                 cur.execute(f"ALTER TABLE vacancies ADD COLUMN {col_def}")
             except sqlite3.OperationalError:
                 pass
-            
+
+        # Tabla de Historial de Archivos PDF/Imagen ya procesados (para auditoría y detección de duplicados)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS processed_files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_name TEXT NOT NULL,
+                file_hash TEXT DEFAULT '',
+                scan_mode TEXT DEFAULT 'auto',
+                total_pages INTEGER DEFAULT 0,
+                sheets_registered INTEGER DEFAULT 0,
+                processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         conn.commit()
         conn.close()
 
     def reset_database(self):
         """Limpia los registros del lote actual sin borrar el padrón ni las claves guardadas."""
-        conn = sqlite3.connect(self.db_path)
-        cur = conn.cursor()
-        cur.execute("DELETE FROM identification_sheets")
-        cur.execute("DELETE FROM answer_sheets")
-        cur.execute("DELETE FROM graded_results")
-        cur.execute("DELETE FROM scan_incidents")
-        cur.execute("DELETE FROM audit_log")
-        conn.commit()
-        conn.close()
+        with self._db_lock:
+            conn = sqlite3.connect(self.db_path)
+            cur = conn.cursor()
+            cur.execute("DELETE FROM identification_sheets")
+            cur.execute("DELETE FROM answer_sheets")
+            cur.execute("DELETE FROM graded_results")
+            cur.execute("DELETE FROM scan_incidents")
+            cur.execute("DELETE FROM audit_log")
+            cur.execute("DELETE FROM processed_files")
+            conn.commit()
+            conn.close()
         print("🧹 Base de datos de lote reiniciada (padrón y claves conservados).")
 
     def reset_all_exam_data(self, create_backup=True):
@@ -291,21 +310,23 @@ class OMRBatchProcessor:
             backup_path = os.path.join(backups_dir, f"omr_backup_{stamp}.db")
             shutil.copy2(self.db_path, backup_path)
 
-        conn = sqlite3.connect(self.db_path)
-        cur = conn.cursor()
-        for tbl in (
-            "identification_sheets",
-            "answer_sheets",
-            "graded_results",
-            "scan_incidents",
-            "audit_log",
-            "answer_keys",
-            "applicants",
-            "vacancies",
-        ):
-            cur.execute(f"DELETE FROM {tbl}")
-        conn.commit()
-        conn.close()
+        with self._db_lock:
+            conn = sqlite3.connect(self.db_path)
+            cur = conn.cursor()
+            for tbl in (
+                "identification_sheets",
+                "answer_sheets",
+                "graded_results",
+                "scan_incidents",
+                "audit_log",
+                "processed_files",
+                "answer_keys",
+                "applicants",
+                "vacancies",
+            ):
+                cur.execute(f"DELETE FROM {tbl}")
+            conn.commit()
+            conn.close()
 
         for folder in ("scanned_alignments", "scan_incidents", "temp_preview"):
             if os.path.isdir(folder):
@@ -313,6 +334,119 @@ class OMRBatchProcessor:
 
         print("🧹 Examen completo reiniciado desde cero (Claves, Padrón, Vacantes y Lote limpiados).")
         return backup_path
+
+    # ------------------------------------------------------------------
+    # HISTORIAL DE PDFs PROCESADOS Y DETECCIÓN DE ARCHIVOS DUPLICADOS
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def compute_file_sha256(file_path):
+        """Calcula huella SHA-256 por bloques de 256 KB (rápido y bajo consumo de RAM)."""
+        if not file_path or not os.path.exists(file_path):
+            return ""
+        h = hashlib.sha256()
+        with open(file_path, "rb") as fh:
+            while True:
+                chunk = fh.read(262144)
+                if not chunk:
+                    break
+                h.update(chunk)
+        return h.hexdigest()
+
+    def register_processed_file(self, file_path, scan_mode="auto", total_pages=0, sheets_registered=0, file_hash=None):
+        """Registra en el historial un archivo PDF/imagen que ya fue procesado en el lote."""
+        fname = os.path.basename(file_path)
+        fhash = file_hash if file_hash is not None else self.compute_file_sha256(file_path)
+        with self._db_lock:
+            conn = sqlite3.connect(self.db_path)
+            cur = conn.cursor()
+            cur.execute("""
+                INSERT INTO processed_files (file_name, file_hash, scan_mode, total_pages, sheets_registered)
+                VALUES (?, ?, ?, ?, ?)
+            """, (fname, fhash, (scan_mode or "auto").lower(), int(total_pages or 0), int(sheets_registered or 0)))
+            conn.commit()
+            conn.close()
+
+    def get_processed_files(self):
+        """Devuelve el historial de PDFs/imágenes ya procesados en el lote actual."""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT id, file_name, file_hash, scan_mode, total_pages, sheets_registered, processed_at
+            FROM processed_files
+            ORDER BY id DESC
+        """)
+        rows = cur.fetchall()
+        conn.close()
+        return [
+            {
+                "id": r[0],
+                "file_name": r[1] or "",
+                "file_hash": r[2] or "",
+                "scan_mode": r[3] or "auto",
+                "total_pages": int(r[4] or 0),
+                "sheets_registered": int(r[5] or 0),
+                "processed_at": r[6] or "",
+            }
+            for r in rows
+        ]
+
+    def get_processed_files_summary(self):
+        """Retorna (cantidad_archivos_procesados, total_paginas_procesadas)."""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*), COALESCE(SUM(total_pages), 0) FROM processed_files")
+        cnt, pgs = cur.fetchone()
+        conn.close()
+        return int(cnt or 0), int(pgs or 0)
+
+    def check_file_already_processed(self, file_path):
+        """
+        Verifica si un archivo ya fue procesado anteriormente en el lote actual,
+        comparando primero por contenido exacto (SHA-256) y luego por nombre de archivo.
+        Retorna dict con los datos del procesamiento previo o None si es nuevo.
+        """
+        fname = os.path.basename(file_path or "").strip()
+        if not fname:
+            return None
+        fhash = self.compute_file_sha256(file_path) if os.path.exists(file_path) else ""
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        row = None
+        match_reason = ""
+        if fhash:
+            cur.execute("""
+                SELECT id, file_name, file_hash, scan_mode, total_pages, sheets_registered, processed_at
+                FROM processed_files
+                WHERE file_hash = ?
+                ORDER BY id DESC LIMIT 1
+            """, (fhash,))
+            row = cur.fetchone()
+            if row:
+                match_reason = "contenido_identico"
+        if not row:
+            cur.execute("""
+                SELECT id, file_name, file_hash, scan_mode, total_pages, sheets_registered, processed_at
+                FROM processed_files
+                WHERE LOWER(file_name) = LOWER(?)
+                ORDER BY id DESC LIMIT 1
+            """, (fname,))
+            row = cur.fetchone()
+            if row:
+                match_reason = "mismo_nombre"
+        conn.close()
+        if not row:
+            return None
+        return {
+            "id": row[0],
+            "file_name": row[1] or "",
+            "file_hash": row[2] or "",
+            "scan_mode": row[3] or "auto",
+            "total_pages": int(row[4] or 0),
+            "sheets_registered": int(row[5] or 0),
+            "processed_at": row[6] or "",
+            "match_reason": match_reason,
+        }
 
     def load_saved_results(self):
         """Recupera los resultados ya calificados y guardados en SQLite para restaurar la sesión al abrir."""
@@ -2064,25 +2198,37 @@ class OMRBatchProcessor:
         print(f"✅ Resultados exportados exitosamente a: {output_excel}")
         return output_excel
 
-    def rasterize_pdf_page(self, pdf_path, page_num=0, dpi=300):
-        """Convierte una página de PDF o archivo de imagen a imagen OpenCV (numpy array)."""
-        ext = os.path.splitext(pdf_path)[1].lower()
-        if ext in ['.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.webp']:
-            img = cv2.imread(pdf_path)
-            if img is not None:
-                return img
-        doc = fitz.open(pdf_path)
-        page = doc.load_page(page_num)
-        zoom = dpi / 72.0
-        mat = fitz.Matrix(zoom, zoom)
-        pix = page.get_pixmap(matrix=mat)
-        img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-        if pix.n == 4:
-            img = cv2.cvtColor(img, cv2.COLOR_RGBA2BGR)
-        elif pix.n == 3:
-            img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-        doc.close()
-        return img
+    def rasterize_pdf_page(self, pdf_path, page_num=0, dpi=300, doc=None):
+        """
+        Convierte una página de PDF o archivo de imagen a imagen OpenCV (numpy array).
+        Si se pasa un fitz.Document ya abierto en 'doc', evita reabrir el PDF en cada página.
+        """
+        if doc is None:
+            ext = os.path.splitext(pdf_path)[1].lower()
+            if ext in ['.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.webp']:
+                img = cv2.imread(pdf_path)
+                if img is not None:
+                    return img
+            local_doc = fitz.open(pdf_path)
+            should_close = True
+        else:
+            local_doc = doc
+            should_close = False
+
+        try:
+            page = local_doc.load_page(page_num)
+            zoom = dpi / 72.0
+            mat = fitz.Matrix(zoom, zoom)
+            pix = page.get_pixmap(matrix=mat)
+            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n).copy()
+            if pix.n == 4:
+                img = cv2.cvtColor(img, cv2.COLOR_RGBA2BGR)
+            elif pix.n == 3:
+                img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+            return img
+        finally:
+            if should_close:
+                local_doc.close()
 
     @staticmethod
     def _markers_bbox(markers):
@@ -2282,28 +2428,32 @@ class OMRBatchProcessor:
         if code_id and student_id:
             os.makedirs("scanned_alignments", exist_ok=True)
             safe_name = code_id.replace("/", "_").replace("\\", "_")
-            save_id_path = os.path.join("scanned_alignments", f"{safe_name}_id.png")
-            cv2.imwrite(save_id_path, aligned_l)
-            self.register_identification(
-                code_id, student_id, sync_id=sync_id_left,
-                aligned_img_path=save_id_path, source_file=source_file, source_page=page_num
-            )
+            save_id_path = os.path.join("scanned_alignments", f"{safe_name}_id.jpg")
+            gray_id = cv2.cvtColor(aligned_l, cv2.COLOR_BGR2GRAY) if len(aligned_l.shape) == 3 else aligned_l
+            cv2.imwrite(save_id_path, gray_id, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            with self._db_lock:
+                self.register_identification(
+                    code_id, student_id, sync_id=sync_id_left,
+                    aligned_img_path=save_id_path, source_file=source_file, source_page=page_num
+                )
             print(f"   [Pág {page_num}] {section_label} registrada: {code_id} -> DNI: {student_id} (Sync: {sync_id_left})")
             return True
 
-        self.register_incident(
-            page_num, section_label,
-            "No se pudo leer el código de ficha o la matriz de DNI.", aligned_l
-        )
+        with self._db_lock:
+            self.register_incident(
+                page_num, section_label,
+                "No se pudo leer el código de ficha o la matriz de DNI.", aligned_l
+            )
         return False
 
     def _process_answers_region(self, img_region, markers, page_num, section_label="Respuestas", source_file=""):
         """Alinea y registra una sección de Respuestas, reportando incidencia si falla."""
         if len(markers) != 4:
-            self.register_incident(
-                page_num, section_label,
-                f"Se detectaron {len(markers)} de 4 marcadores fiduciarios.", img_region
-            )
+            with self._db_lock:
+                self.register_incident(
+                    page_num, section_label,
+                    f"Se detectaron {len(markers)} de 4 marcadores fiduciarios.", img_region
+                )
             return False
 
         pts_r = [(m[0], m[1]) for m in markers]
@@ -2318,20 +2468,23 @@ class OMRBatchProcessor:
         if code_ans and answers:
             os.makedirs("scanned_alignments", exist_ok=True)
             safe_name = code_ans.replace("/", "_").replace("\\", "_")
-            save_align_path = os.path.join("scanned_alignments", f"{safe_name}.png")
-            cv2.imwrite(save_align_path, aligned_r)
-            self.register_answers(
-                code_ans, answers, aligned_img_path=save_align_path,
-                sync_id=sync_id_right, source_file=source_file, source_page=page_num
-            )
+            save_align_path = os.path.join("scanned_alignments", f"{safe_name}.jpg")
+            gray_ans = cv2.cvtColor(aligned_r, cv2.COLOR_BGR2GRAY) if len(aligned_r.shape) == 3 else aligned_r
+            cv2.imwrite(save_align_path, gray_ans, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            with self._db_lock:
+                self.register_answers(
+                    code_ans, answers, aligned_img_path=save_align_path,
+                    sync_id=sync_id_right, source_file=source_file, source_page=page_num
+                )
             theme = answers.get("_THEME_", "SIN_TEMA")
             print(f"   [Pág {page_num}] {section_label} registradas: {code_ans} -> Tema: {theme} (Sync: {sync_id_right})")
             return True
 
-        self.register_incident(
-            page_num, section_label,
-            "No se pudo leer el código de ficha o las respuestas.", aligned_r
-        )
+        with self._db_lock:
+            self.register_incident(
+                page_num, section_label,
+                "No se pudo leer el código de ficha o las respuestas.", aligned_r
+            )
         return False
 
     def get_batch_match_summary(self):
@@ -2403,17 +2556,90 @@ class OMRBatchProcessor:
             "fraud_count": fraud_count,
         }
 
-    def process_scanned_pdf(self, pdf_path, progress_callback=None, expected_kind="auto"):
+    def _process_single_page_image(self, raw_img, page_num, kind, source_name):
+        """Procesa una página ya rasterizada con tolerancia a errores por página."""
+        registered = 0
+        try:
+            img_bgr, sheet_type = self.auto_orient_page(raw_img)
+            h, w = img_bgr.shape[:2]
+
+            if sheet_type == "unknown":
+                with self._db_lock:
+                    self.register_incident(
+                        page_num, "Página Completa",
+                        "No se detectaron los 4 marcadores fiduciarios en ninguna orientación (hoja en blanco, muy dañada o recortada).",
+                        raw_img
+                    )
+                print(f"   ⚠️ [Pág {page_num}] Incidencia registrada: No se detectaron marcadores fiduciarios.")
+            elif sheet_type == "single_half":
+                markers = self.engine.find_fiducial_markers(img_bgr)
+                bw, bh, _ = self._markers_bbox(markers)
+                is_id_page = (bw < bh * 0.70)
+
+                if kind == "id" and not is_id_page:
+                    with self._db_lock:
+                        self.register_incident(
+                            page_num, "Identificación Individual",
+                            f"Se esperaba ficha de Identificación, pero la pág. {page_num} de {source_name} corresponde a Respuestas (revisa el lote).",
+                            img_bgr
+                        )
+                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Identificación y llegó Respuestas.")
+                elif kind == "answers" and is_id_page:
+                    with self._db_lock:
+                        self.register_incident(
+                            page_num, "Respuestas Individuales",
+                            f"Se esperaba ficha de Respuestas, pero la pág. {page_num} de {source_name} corresponde a Identificación (revisa el lote).",
+                            img_bgr
+                        )
+                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Respuestas y llegó Identificación.")
+                elif is_id_page:
+                    if self._process_id_region(img_bgr, markers, page_num, "Identificación Individual", source_file=source_name):
+                        registered += 1
+                else:
+                    if self._process_answers_region(img_bgr, markers, page_num, "Respuestas Individuales", source_file=source_name):
+                        registered += 1
+            else:
+                cut_x = int((95.0 / 297.0) * w)
+                left_half = img_bgr[:, :cut_x]
+                right_half = img_bgr[:, cut_x:]
+
+                if kind == "id":
+                    m_left = self.engine.find_fiducial_markers(left_half)
+                    if self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name):
+                        registered += 1
+                elif kind == "answers":
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    if self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name):
+                        registered += 1
+                else:
+                    m_left = self.engine.find_fiducial_markers(left_half)
+                    ok_l = self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    ok_r = self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
+                    if ok_l or ok_r:
+                        registered += 1
+        except Exception as exc:
+            with self._db_lock:
+                self.register_incident(
+                    page_num, "Error de Página",
+                    f"Error inesperado procesando pág. {page_num} de {source_name}: {exc}",
+                    raw_img if isinstance(raw_img, np.ndarray) else None
+                )
+            print(f"   ⚠️ [Pág {page_num}] Error aislado en página (continuando lote): {exc}")
+        return registered
+
+    def process_scanned_pdf(self, pdf_path, progress_callback=None, expected_kind="auto", stop_event=None):
         """
-        Procesa un archivo PDF o imagen escaneada (de 1 o N páginas) que contiene fichas OMR.
-        expected_kind:
-          - 'auto': detecta automáticamente hoja completa A4 o mitad individual (ID / Respuestas).
-          - 'id': espera fichas de Identificación (advierte si se subió una de Respuestas por error).
-          - 'answers': espera fichas de Respuestas (advierte si se subió una de Identificación por error).
-          - 'full': espera hojas A4 completas sin desglosar (acepta también mitades si hubiera).
+        Procesa un archivo PDF o imagen escaneada (de 1 a 5,000+ páginas) con alto rendimiento:
+          - Abre el PDF una sola vez (evita 5,000 reaperturas).
+          - Procesa por bloques en paralelo (ThreadPoolExecutor aprovechando OpenCV/NumPy multinúcleo)
+            con memoria acotada.
+          - Tolerancia a fallos por página + cancelación limpia vía stop_event.
+          - Registra el archivo en processed_files con su huella SHA-256.
         """
         kind = (expected_kind or "auto").strip().lower()
         source_name = os.path.basename(pdf_path)
+        file_hash = self.compute_file_sha256(pdf_path)
         ext = os.path.splitext(pdf_path)[1].lower()
         is_image_file = ext in ['.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.webp']
         if is_image_file:
@@ -2424,64 +2650,70 @@ class OMRBatchProcessor:
             total_pages = len(doc)
 
         print(f"Iniciando procesamiento ({kind}) de archivo escaneado: {pdf_path} ({total_pages} página(s))...")
+        processed_pages = 0
+        total_registered = 0
+        cancelled = False
 
-        for page_idx in range(total_pages):
-            page_num = page_idx + 1
-            raw_img = self.rasterize_pdf_page(pdf_path, page_num=page_idx, dpi=300)
-            img_bgr, sheet_type = self.auto_orient_page(raw_img)
-            h, w = img_bgr.shape[:2]
+        workers = min(6, max(2, (os.cpu_count() or 4) // 2))
+        chunk_size = max(workers * 2, 8)
 
-            if sheet_type == "unknown":
-                self.register_incident(
-                    page_num, "Página Completa",
-                    "No se detectaron los 4 marcadores fiduciarios en ninguna orientación (hoja en blanco, muy dañada o recortada).",
-                    raw_img
-                )
-                print(f"   ⚠️ [Pág {page_num}] Incidencia registrada: No se detectaron marcadores fiduciarios.")
-            elif sheet_type == "single_half":
-                markers = self.engine.find_fiducial_markers(img_bgr)
-                bw, bh, _ = self._markers_bbox(markers)
-                is_id_page = (bw < bh * 0.70)
-
-                if kind == "id" and not is_id_page:
-                    self.register_incident(
-                        page_num, "Identificación Individual",
-                        f"Se esperaba ficha de Identificación, pero la pág. {page_num} de {source_name} corresponde a Respuestas (revisa el lote).",
-                        img_bgr
-                    )
-                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Identificación y llegó Respuestas.")
-                elif kind == "answers" and is_id_page:
-                    self.register_incident(
-                        page_num, "Respuestas Individuales",
-                        f"Se esperaba ficha de Respuestas, pero la pág. {page_num} de {source_name} corresponde a Identificación (revisa el lote).",
-                        img_bgr
-                    )
-                    print(f"   ⚠️ [Pág {page_num}] Tipo incorrecto: se esperaba Respuestas y llegó Identificación.")
-                elif is_id_page:
-                    self._process_id_region(img_bgr, markers, page_num, "Identificación Individual", source_file=source_name)
-                else:
-                    self._process_answers_region(img_bgr, markers, page_num, "Respuestas Individuales", source_file=source_name)
+        try:
+            if total_pages <= 2:
+                for page_idx in range(total_pages):
+                    if stop_event is not None and stop_event.is_set():
+                        cancelled = True
+                        break
+                    page_num = page_idx + 1
+                    raw_img = self.rasterize_pdf_page(pdf_path, page_num=page_idx, dpi=300, doc=doc)
+                    total_registered += self._process_single_page_image(raw_img, page_num, kind, source_name)
+                    processed_pages += 1
+                    if progress_callback:
+                        progress_callback(processed_pages, total_pages)
             else:
-                cut_x = int((95.0 / 297.0) * w)
-                left_half = img_bgr[:, :cut_x]
-                right_half = img_bgr[:, cut_x:]
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    for start_idx in range(0, total_pages, chunk_size):
+                        if stop_event is not None and stop_event.is_set():
+                            cancelled = True
+                            break
+                        end_idx = min(total_pages, start_idx + chunk_size)
+                        futures = []
+                        for page_idx in range(start_idx, end_idx):
+                            if stop_event is not None and stop_event.is_set():
+                                cancelled = True
+                                break
+                            page_num = page_idx + 1
+                            try:
+                                raw_img = self.rasterize_pdf_page(pdf_path, page_num=page_idx, dpi=300, doc=doc)
+                            except Exception as r_err:
+                                with self._db_lock:
+                                    self.register_incident(page_num, "Error Rasterización", f"No se pudo renderizar pág. {page_num}: {r_err}", None)
+                                processed_pages += 1
+                                if progress_callback:
+                                    progress_callback(processed_pages, total_pages)
+                                continue
+                            futures.append(pool.submit(self._process_single_page_image, raw_img, page_num, kind, source_name))
 
-                if kind == "id":
-                    m_left = self.engine.find_fiducial_markers(left_half)
-                    self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
-                elif kind == "answers":
-                    m_right = self.engine.find_fiducial_markers(right_half)
-                    self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
-                else:
-                    m_left = self.engine.find_fiducial_markers(left_half)
-                    self._process_id_region(left_half, m_left, page_num, "Mitad Identificación", source_file=source_name)
+                        for fut in futures:
+                            total_registered += fut.result()
+                            processed_pages += 1
+                            if progress_callback:
+                                progress_callback(processed_pages, total_pages)
+                        if cancelled:
+                            break
+        finally:
+            if doc is not None:
+                doc.close()
 
-                    m_right = self.engine.find_fiducial_markers(right_half)
-                    self._process_answers_region(right_half, m_right, page_num, "Mitad Respuestas", source_file=source_name)
-
-            if progress_callback:
-                progress_callback(page_num, total_pages)
-
-        if doc is not None:
-            doc.close()
-        print("✅ Procesamiento de páginas finalizado.")
+        if processed_pages > 0 and not cancelled:
+            self.register_processed_file(
+                pdf_path,
+                scan_mode=kind,
+                total_pages=processed_pages,
+                sheets_registered=total_registered,
+                file_hash=file_hash,
+            )
+        if cancelled:
+            print(f"⏹ Procesamiento detenido por el operador en pág. {processed_pages}/{total_pages}.")
+        else:
+            print("✅ Procesamiento de páginas finalizado.")
+        return {"processed_pages": processed_pages, "total_pages": total_pages, "registered": total_registered, "cancelled": cancelled}

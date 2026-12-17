@@ -1562,9 +1562,12 @@ class OMRApp:
         )
         area_combo.pack(side=tk.LEFT, padx=(0, 10))
         self.progress_bar = ttk.Progressbar(ctrl_row, mode="determinate")
-        self.progress_bar.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+        self.progress_bar.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+        self.stop_batch_btn = ttk.Button(ctrl_row, text="⏹ Detener", command=self.stop_processing_action, state=tk.DISABLED)
+        self.stop_batch_btn.pack(side=tk.LEFT, padx=(0, 8))
         self.status_lbl = ttk.Label(ctrl_row, text="Listo para escanear Identificaciones, Respuestas o Hojas A4 Completas.", style="Card.TLabel")
         self.status_lbl.pack(side=tk.RIGHT)
+        self._stop_processing_event = threading.Event()
 
         # Panel Resultados Consolidados
         results_frame = ttk.LabelFrame(frame, text=" Resultados Consolidados ", padding=8)
@@ -1631,6 +1634,8 @@ class OMRApp:
         footer = ttk.Frame(frame)
         footer.pack(fill=tk.X, pady=(6, 0))
         ttk.Button(footer, text="🔍 Buscar / Filtrar", command=self.open_search_filter_modal).pack(side=tk.LEFT, padx=(0, 6))
+        self.processed_pdfs_btn = ttk.Button(footer, text="📚 PDFs Procesados (0)", command=self.open_processed_files_dialog)
+        self.processed_pdfs_btn.pack(side=tk.LEFT, padx=(0, 6))
         self.incidents_btn = ttk.Button(footer, text="⚠️ Incidencias de Escaneo (0)", command=self.open_incidents_dialog)
         self.incidents_btn.pack(side=tk.LEFT, padx=(0, 6))
         self.audit_log_btn = ttk.Button(footer, text="📜 Bitácora Cambios (0)", command=self.open_audit_log_dialog)
@@ -2243,6 +2248,99 @@ class OMRApp:
             self.match_stats_lbl.config(
                 fg="#B91C1C" if s["fraud_count"] > 0 else ("#065F46" if s["matched_count"] > 0 else self.colors["navy"])
             )
+        if hasattr(self, "processed_pdfs_btn"):
+            pf_cnt, pf_pgs = self.processor.get_processed_files_summary()
+            self.processed_pdfs_btn.config(
+                text=f"📚 PDFs Procesados ({pf_cnt} · {pf_pgs} pág.)" if pf_cnt > 0 else "📚 PDFs Procesados (0)"
+            )
+
+    def stop_processing_action(self):
+        """Solicita detener limpiamente el procesamiento masivo al concluir el bloque actual."""
+        if hasattr(self, "_stop_processing_event"):
+            self._stop_processing_event.set()
+            self.stop_batch_btn.config(state=tk.DISABLED)
+            self.status_lbl.config(text="⏹ Deteniendo al terminar las páginas en curso (se conservará lo ya guardado)...")
+
+    def open_processed_files_dialog(self):
+        """Muestra el historial completo de PDFs/imágenes ya procesados en el lote actual."""
+        files = self.processor.get_processed_files()
+        cnt, total_pgs = self.processor.get_processed_files_summary()
+
+        win = tk.Toplevel(self.root)
+        win.title(f"Historial de Archivos Procesados ({cnt} archivos · {total_pgs} páginas)")
+        win.geometry("860x480")
+        win.minsize(720, 380)
+        win.configure(bg=self.colors["bg"])
+        win.transient(self.root)
+
+        hdr = tk.Frame(win, bg=self.colors["navy"], padx=16, pady=10)
+        hdr.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(
+            hdr,
+            text=f"📚 Archivos PDF / Imágenes Ya Procesados  ({cnt} archivo(s) • {total_pgs} página(s))",
+            font=("Segoe UI", 11, "bold"),
+            bg=self.colors["navy"],
+            fg="#FFFFFF",
+        ).pack(anchor="w")
+        tk.Label(
+            hdr,
+            text="El sistema usa este registro (nombre + huella SHA-256) para avisarte si intentas volver a subir un PDF ya procesado.",
+            font=("Segoe UI", 8),
+            bg=self.colors["navy"],
+            fg="#CBD5E1",
+        ).pack(anchor="w", pady=(2, 0))
+
+        footer = tk.Frame(win, bg=self.colors["bg"], padx=14, pady=8)
+        footer.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(footer, text="Cerrar", command=win.destroy).pack(side=tk.RIGHT)
+
+        body = tk.Frame(win, bg=self.colors["surface"], padx=12, pady=10)
+        body.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=12, pady=10)
+
+        if not files:
+            tk.Label(
+                body,
+                text="Aún no se ha procesado ningún archivo PDF o imagen en el lote actual.",
+                font=("Segoe UI", 10),
+                bg=self.colors["surface"],
+                fg=self.colors["muted"],
+            ).pack(pady=60)
+            return
+
+        mode_names = {"id": "Identificación", "answers": "Respuestas", "full": "Hoja A4 Completa", "auto": "Automático"}
+        cols = ("num", "name", "mode", "pages", "sheets", "date", "hash")
+        ptree = ttk.Treeview(body, columns=cols, show="headings")
+        for cid, txt, w, anch in [
+            ("num", "#", 40, "center"),
+            ("name", "Archivo", 250, "w"),
+            ("mode", "Tipo", 120, "center"),
+            ("pages", "Págs.", 60, "center"),
+            ("sheets", "Fichas", 65, "center"),
+            ("date", "Fecha / Hora", 145, "center"),
+            ("hash", "Huella SHA-256", 120, "center"),
+        ]:
+            ptree.heading(cid, text=txt)
+            ptree.column(cid, width=w, anchor=anch, stretch=(cid == "name"))
+
+        sb = ttk.Scrollbar(body, orient=tk.VERTICAL, command=ptree.yview)
+        ptree.configure(yscrollcommand=sb.set)
+        sb.pack(side=tk.RIGHT, fill=tk.Y)
+        ptree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        for idx, pf in enumerate(files, start=1):
+            ptree.insert(
+                "",
+                tk.END,
+                values=(
+                    idx,
+                    pf["file_name"],
+                    mode_names.get(pf["scan_mode"], pf["scan_mode"]),
+                    pf["total_pages"],
+                    pf["sheets_registered"],
+                    pf["processed_at"],
+                    (pf["file_hash"][:12] + "…") if pf["file_hash"] else "-",
+                ),
+            )
 
     def clear_batch_only_action(self):
         """Reinicia únicamente el lote del Paso 4 conservando Claves, Padrón y Vacantes."""
@@ -2361,21 +2459,63 @@ class OMRApp:
         tb = tk.Frame(left_f, bg=self.colors["surface"])
         tb.pack(fill=tk.X, pady=(0, 8))
 
-        cols = ("idx", "name", "pages", "size")
-        q_tree = ttk.Treeview(left_f, columns=cols, show="headings")
+        cols = ("idx", "name", "pages", "size", "dup")
+        q_wrap = tk.Frame(left_f, bg=self.colors["surface"])
+        q_wrap.pack(fill=tk.BOTH, expand=True)
+
+        q_tree = ttk.Treeview(q_wrap, columns=cols, show="headings")
         q_tree.heading("idx", text="#")
         q_tree.heading("name", text="Archivo")
         q_tree.heading("pages", text="Págs.")
         q_tree.heading("size", text="Tamaño")
-        q_tree.column("idx", width=36, anchor="center")
-        q_tree.column("name", width=270, anchor="w")
-        q_tree.column("pages", width=55, anchor="center")
-        q_tree.column("size", width=75, anchor="e")
+        q_tree.heading("dup", text="Estado")
+        q_tree.column("idx", width=34, anchor="center")
+        q_tree.column("name", width=220, anchor="w")
+        q_tree.column("pages", width=48, anchor="center")
+        q_tree.column("size", width=68, anchor="e")
+        q_tree.column("dup", width=115, anchor="center")
+        q_tree.tag_configure("dup_warn", background="#FEF3C7", foreground="#92400E")
+        q_tree.tag_configure("fresh", background="#FFFFFF", foreground="#0F172A")
 
-        sb = ttk.Scrollbar(left_f, orient=tk.VERTICAL, command=q_tree.yview)
+        sb = ttk.Scrollbar(q_wrap, orient=tk.VERTICAL, command=q_tree.yview)
         q_tree.configure(yscrollcommand=sb.set)
         sb.pack(side=tk.RIGHT, fill=tk.Y)
-        q_tree.pack(fill=tk.BOTH, expand=True)
+        q_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # Sección compacta inferior: Historial de archivos YA procesados en este lote
+        prev_processed = self.processor.get_processed_files()
+        pf_cnt, pf_pgs = self.processor.get_processed_files_summary()
+        hist_box = ttk.LabelFrame(
+            left_f,
+            text=f" 📚 Ya procesados en este lote ({pf_cnt} archivo(s) • {pf_pgs} pág.) ",
+            padding=6,
+        )
+        hist_box.pack(fill=tk.X, pady=(8, 0))
+        if prev_processed:
+            mode_short = {"id": "ID", "answers": "Resp.", "full": "A4 Comp.", "auto": "Auto"}
+            h_tree = ttk.Treeview(hist_box, columns=("name", "mode", "pgs", "dt"), show="headings", height=min(4, max(2, len(prev_processed))))
+            h_tree.heading("name", text="Archivo ya cargado")
+            h_tree.heading("mode", text="Tipo")
+            h_tree.heading("pgs", text="Págs.")
+            h_tree.heading("dt", text="Procesado")
+            h_tree.column("name", width=220, anchor="w")
+            h_tree.column("mode", width=68, anchor="center")
+            h_tree.column("pgs", width=48, anchor="center")
+            h_tree.column("dt", width=125, anchor="center")
+            h_sb = ttk.Scrollbar(hist_box, orient=tk.VERTICAL, command=h_tree.yview)
+            h_tree.configure(yscrollcommand=h_sb.set)
+            h_sb.pack(side=tk.RIGHT, fill=tk.Y)
+            h_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+            for pf in prev_processed:
+                h_tree.insert("", tk.END, values=(pf["file_name"], mode_short.get(pf["scan_mode"], pf["scan_mode"]), pf["total_pages"], pf["processed_at"]))
+        else:
+            tk.Label(
+                hist_box,
+                text="Ningún archivo procesado aún en este lote.",
+                font=("Segoe UI", 8),
+                bg=self.colors["surface"],
+                fg=self.colors["muted"],
+            ).pack(anchor="w")
 
         # Panel derecho: Vista Previa página 1
         tk.Label(right_f, text="Vista Previa (Página 1)", font=("Segoe UI", 9, "bold"), bg=self.colors["surface"], fg=self.colors["navy"]).pack(anchor="w", pady=(0, 6))
@@ -2388,18 +2528,34 @@ class OMRApp:
         prev_lbl.pack(fill=tk.BOTH, expand=True)
 
         iid_to_path = {}
+        dup_cache = {}
+
+        def get_dup_info(fp):
+            if fp not in dup_cache:
+                dup_cache[fp] = self.processor.check_file_already_processed(fp)
+            return dup_cache[fp]
 
         def refresh_queue(select_last=False):
             for iid in q_tree.get_children():
                 q_tree.delete(iid)
             iid_to_path.clear()
             total_pages = 0
+            dup_count = 0
             for idx, fp in enumerate(queue_files, start=1):
                 pgs, kb = get_file_meta(fp)
                 total_pages += pgs
-                iid = q_tree.insert("", tk.END, values=(idx, os.path.basename(fp), pgs, f"{kb:,.0f} KB"))
+                dinfo = get_dup_info(fp)
+                if dinfo:
+                    dup_count += 1
+                    st_lbl = "⚠️ YA PROCESADO"
+                    tag = "dup_warn"
+                else:
+                    st_lbl = "Nuevo"
+                    tag = "fresh"
+                iid = q_tree.insert("", tk.END, values=(idx, os.path.basename(fp), pgs, f"{kb:,.0f} KB", st_lbl), tags=(tag,))
                 iid_to_path[iid] = fp
-            summary_var.set(f"Archivos cargados: {len(queue_files)}   •   Total de páginas: {total_pages}")
+            dup_txt = f"   •   ⚠️ {dup_count} repetido(s)" if dup_count else ""
+            summary_var.set(f"En cola nueva: {len(queue_files)} archivo(s) • {total_pages} pág.{dup_txt}   |   Ya procesados: {pf_cnt} archivo(s) ({pf_pgs} pág.)")
             children = q_tree.get_children()
             if children:
                 target = children[-1] if select_last else children[0]
@@ -2407,7 +2563,7 @@ class OMRApp:
                 q_tree.focus(target)
                 show_preview()
             else:
-                prev_lbl.config(image="", text="Agrega uno o más archivos PDF o imágenes.")
+                prev_lbl.config(image="", text="Agrega o arrastra uno o más archivos PDF o imágenes.")
                 prev_lbl.img_ref = None
                 prev_info_var.set("")
 
@@ -2440,20 +2596,64 @@ class OMRApp:
                 prev_lbl.config(image="", text=f"No se pudo renderizar vista previa:\n{err}")
                 prev_lbl.img_ref = None
 
+        def _enqueue_with_dup_check(paths):
+            valid_exts = (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif")
+            candidates = [
+                f for f in paths
+                if f and os.path.exists(f) and os.path.splitext(f)[1].lower() in valid_exts and f not in queue_files
+            ]
+            if not candidates:
+                return
+
+            new_files = []
+            dup_files = []
+            for fp in candidates:
+                dinfo = get_dup_info(fp)
+                if dinfo:
+                    dup_files.append((fp, dinfo))
+                else:
+                    new_files.append(fp)
+
+            added = False
+            for fp in new_files:
+                queue_files.append(fp)
+                added = True
+
+            if dup_files:
+                lines = []
+                for fp, di in dup_files[:6]:
+                    reason_txt = "contenido idéntico (SHA-256)" if di["match_reason"] == "contenido_identico" else "mismo nombre"
+                    lines.append(
+                        f"• {os.path.basename(fp)}  ← ya procesado como '{di['file_name']}' "
+                        f"({di['total_pages']} pág., {di['processed_at']}, {reason_txt})"
+                    )
+                if len(dup_files) > 6:
+                    lines.append(f"... y {len(dup_files) - 6} archivo(s) repetido(s) más.")
+
+                skip_dups = messagebox.askyesno(
+                    "Archivo(s) Ya Procesado(s) Anteriormente",
+                    "Se detectaron archivo(s) que YA fueron procesados en este lote:\n\n"
+                    + "\n".join(lines)
+                    + "\n\n¿Deseas OMITIR los archivos repetidos? (Recomendado)\n"
+                    "(Sí = Omitir repetidos / No = Agregarlos de todos modos)",
+                    parent=win,
+                )
+                if not skip_dups:
+                    for fp, _di in dup_files:
+                        queue_files.append(fp)
+                        added = True
+
+            if added:
+                refresh_queue(select_last=True)
+
         def add_files():
             fnames = filedialog.askopenfilenames(
                 title="Agregar PDF(s) o Imágenes Escaneadas",
                 filetypes=[("PDF e Imágenes", "*.pdf;*.png;*.jpg;*.jpeg"), ("Archivos PDF", "*.pdf"), ("Imágenes", "*.png;*.jpg;*.jpeg")],
                 parent=win,
             )
-            if not fnames:
-                return
-            added = False
-            for f in fnames:
-                if f not in queue_files:
-                    queue_files.append(f)
-                    added = True
-            refresh_queue(select_last=added)
+            if fnames:
+                _enqueue_with_dup_check(fnames)
 
         def remove_selected():
             sel_items = q_tree.selection()
@@ -2475,15 +2675,7 @@ class OMRApp:
         prev_box.bind("<Configure>", show_preview)
 
         def _add_paths(paths):
-            added = False
-            valid_exts = (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif")
-            for f in paths:
-                if f and os.path.exists(f) and os.path.splitext(f)[1].lower() in valid_exts:
-                    if f not in queue_files:
-                        queue_files.append(f)
-                        added = True
-            if added:
-                refresh_queue(select_last=True)
+            _enqueue_with_dup_check(paths)
 
         def confirm_and_grade():
             if not queue_files:
@@ -2559,12 +2751,16 @@ class OMRApp:
         for b_name in ("process_btn", "btn_load_id", "btn_load_ans", "btn_load_full"):
             if hasattr(self, b_name):
                 getattr(self, b_name).config(state=tk.DISABLED)
+        if hasattr(self, "_stop_processing_event"):
+            self._stop_processing_event.clear()
+        if hasattr(self, "stop_batch_btn"):
+            self.stop_batch_btn.config(state=tk.NORMAL)
 
         mode_labels = {"id": "Identificaciones", "answers": "Respuestas", "full": "Hojas A4 Completas", "auto": "Fichas OMR"}
         mode_lbl = mode_labels.get(scan_mode, "Fichas OMR")
         action_txt = "Nuevo Lote" if reset_batch else f"Agregando {mode_lbl}"
         self.status_lbl.config(text=f"{action_txt}: procesando {len(valid_paths)} archivo(s)...")
-        self.progress_bar["value"] = 10
+        self.progress_bar["value"] = 5
 
         threading.Thread(target=self._process_worker, args=(valid_paths, reset_batch, scan_mode), daemon=True).start()
 
@@ -2590,26 +2786,44 @@ class OMRApp:
                 self.processor.reset_database()
 
             total_files = len(file_paths)
+            stop_ev = getattr(self, "_stop_processing_event", None)
+            was_cancelled = False
             for f_idx, fpath in enumerate(file_paths, start=1):
+                if stop_ev is not None and stop_ev.is_set():
+                    was_cancelled = True
+                    break
                 fname = os.path.basename(fpath)
+                last_ui = {"pct": -1, "cur": -1}
 
-                def update_progress(cur, total, _fi=f_idx, _fn=fname):
-                    base_pct = ((_fi - 1) / total_files) * 75.0
-                    span_pct = (cur / max(total, 1)) * (75.0 / total_files)
+                def update_progress(cur, total, _fi=f_idx, _fn=fname, _lu=last_ui):
+                    base_pct = ((_fi - 1) / total_files) * 80.0
+                    span_pct = (cur / max(total, 1)) * (80.0 / total_files)
                     pct = int(base_pct + span_pct)
-                    self.root.after(0, lambda p=pct: self.progress_bar.configure(value=p))
-                    self.root.after(
-                        0,
-                        lambda c=cur, t=total, fi=_fi, fn=_fn: self.status_lbl.configure(
-                            text=f"Archivo {fi}/{total_files} ({fn}): página {c} de {t}..."
-                        ),
-                    )
+                    # En lotes grandes (>50 págs.), actualizar la UI sin saturar Tkinter
+                    if total <= 50 or cur == total or pct != _lu["pct"] or (cur - _lu["cur"]) >= 5:
+                        _lu["pct"] = pct
+                        _lu["cur"] = cur
+                        self.root.after(0, lambda p=pct: self.progress_bar.configure(value=p))
+                        self.root.after(
+                            0,
+                            lambda c=cur, t=total, fi=_fi, fn=_fn: self.status_lbl.configure(
+                                text=f"Archivo {fi}/{total_files} ({fn}): pág. {c}/{t}..."
+                            ),
+                        )
 
-                self.processor.process_scanned_pdf(fpath, progress_callback=update_progress, expected_kind=scan_mode)
+                run_info = self.processor.process_scanned_pdf(
+                    fpath,
+                    progress_callback=update_progress,
+                    expected_kind=scan_mode,
+                    stop_event=stop_ev,
+                )
+                if isinstance(run_info, dict) and run_info.get("cancelled"):
+                    was_cancelled = True
+                    break
 
-            # Conciliar y Calificar todo el lote acumulado
+            # Conciliar y Calificar todo el lote acumulado (incluso lo procesado antes de detener)
             self.root.after(0, lambda: self.status_lbl.configure(text="Conciliando identificaciones, Match y calificando..."))
-            self.root.after(0, lambda: self.progress_bar.configure(value=88))
+            self.root.after(0, lambda: self.progress_bar.configure(value=90))
 
             results = self.processor.reconcile_and_grade(
                 self.teacher_key or {},
@@ -2620,6 +2834,15 @@ class OMRApp:
                 batch_area=self._get_batch_area_code()
             )
             self.root.after(0, lambda res=results: self._update_table(res, show_incident_alert=True))
+            if was_cancelled:
+                self.root.after(
+                    0,
+                    lambda: self.toast.show(
+                        "Procesamiento detenido",
+                        "Se conservaron y conciliaron todas las fichas leídas hasta el momento.",
+                        kind="warning",
+                    ),
+                )
         except Exception as err:
             err_msg = str(err)
             self.root.after(0, lambda: messagebox.showerror("Error al Procesar", err_msg))
@@ -2628,6 +2851,8 @@ class OMRApp:
                 for b_name in ("process_btn", "btn_load_id", "btn_load_ans", "btn_load_full"):
                     if hasattr(self, b_name):
                         getattr(self, b_name).config(state=tk.NORMAL)
+                if hasattr(self, "stop_batch_btn"):
+                    self.stop_batch_btn.config(state=tk.DISABLED)
             self.root.after(0, _reenable)
 
     def _update_table(self, results, show_incident_alert=False):
