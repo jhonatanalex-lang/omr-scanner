@@ -1696,6 +1696,12 @@ class OMRBatchProcessor:
 
         results = []
         present_dnis = set()
+        dni_counts = {}
+        for _sc, sid, *_rest in rows:
+            sid_s = str(sid or "").strip()
+            if sid_s and "?" not in sid_s and sid_s.isdigit() and len(sid_s) == 8:
+                dni_counts[sid_s] = dni_counts.get(sid_s, 0) + 1
+
         for sheet_code, student_id, answers_json, id_sync, ans_sync, src_file, src_page in rows:
             if student_id:
                 present_dnis.add(student_id)
@@ -1712,6 +1718,8 @@ class OMRBatchProcessor:
             career_code_2 = app_info["career_code_2"]
             roster_area = app_info["area"]
             applicant_status = app_info["status"]
+            if student_id and dni_counts.get(str(student_id).strip(), 0) > 1:
+                applicant_status = f"DNI_DUPLICADO ({dni_counts[str(student_id).strip()]} fichas)"
             resolved_area = forced_area or roster_area
 
             if forced_area and roster_area and forced_area != roster_area:
@@ -2134,6 +2142,88 @@ class OMRBatchProcessor:
             if area_rows:
                 ws_area = wb.create_sheet(f"Resultados Area {area}")
                 self._write_results_worksheet(ws_area, area_rows)
+
+        # Pestaña Resumen por Escuela Profesional (para Acta / Control de Vacantes)
+        vacs_list = self.get_all_vacancies()
+        if vacs_list or rows:
+            ws_res = wb.create_sheet("Resumen por Escuela")
+            res_headers = [
+                "Área", "Código", "Escuela Profesional", "Vacantes",
+                "Postulantes 1.ª Opción", "Ingresaron 1.ª Opción",
+                "Ingresaron 2.ª Opción", "Total Ingresantes",
+                "Vacantes Sobrantes", "Nota Mín. Ingreso", "Nota Máx. Ingreso"
+            ]
+            ws_res.append(res_headers)
+            header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+            center_align = Alignment(horizontal="center", vertical="center")
+            for c_idx in range(1, len(res_headers) + 1):
+                c = ws_res.cell(row=1, column=c_idx)
+                c.fill = PatternFill(start_color="0F2942", end_color="0F2942", fill_type="solid")
+                c.font = header_font
+                c.alignment = center_align
+
+            school_acc = {}
+            for v in vacs_list:
+                key = (v["career_code"] or self._norm_text(v["career"])).upper()
+                school_acc[key] = {
+                    "area": v["area"],
+                    "code": v["career_code"],
+                    "career": v["career"],
+                    "seats": int(v["seats"] or 0),
+                    "post_opt1": 0,
+                    "ing_opt1": 0,
+                    "ing_opt2": 0,
+                    "scores": [],
+                }
+
+            for r in rows:
+                c1_code, c1_name = (r[3] or "").strip().upper(), (r[4] or "").strip()
+                c2_code, c2_name = (r[5] or "").strip().upper(), (r[6] or "").strip()
+                area_v = (r[7] or "").strip()
+                score_v = float(r[16] or 0.0)
+                adm_v = (r[17] or "")
+                st_v = (r[19] or "")
+
+                k1 = c1_code or self._norm_text(c1_name)
+                if k1:
+                    if k1 not in school_acc:
+                        school_acc[k1] = {
+                            "area": area_v, "code": c1_code, "career": c1_name or c1_code,
+                            "seats": 0, "post_opt1": 0, "ing_opt1": 0, "ing_opt2": 0, "scores": [],
+                        }
+                    if st_v == "MATCHED (Calificada)":
+                        school_acc[k1]["post_opt1"] += 1
+                    if adm_v.startswith("INGRESÓ") and "2.ª Opción" not in adm_v:
+                        school_acc[k1]["ing_opt1"] += 1
+                        school_acc[k1]["scores"].append(score_v)
+
+                if "2.ª Opción" in adm_v and adm_v.startswith("INGRESÓ"):
+                    k2 = c2_code or self._norm_text(c2_name)
+                    if k2:
+                        if k2 not in school_acc:
+                            school_acc[k2] = {
+                                "area": area_v, "code": c2_code, "career": c2_name or c2_code,
+                                "seats": 0, "post_opt1": 0, "ing_opt1": 0, "ing_opt2": 0, "scores": [],
+                            }
+                        school_acc[k2]["ing_opt2"] += 1
+                        school_acc[k2]["scores"].append(score_v)
+
+            sorted_schools = sorted(school_acc.values(), key=lambda x: (x["area"], x["career"]))
+            for sc in sorted_schools:
+                tot_ing = sc["ing_opt1"] + sc["ing_opt2"]
+                rem_seats = max(0, sc["seats"] - tot_ing) if sc["seats"] > 0 else 0
+                min_s = round(min(sc["scores"]), 2) if sc["scores"] else "-"
+                max_s = round(max(sc["scores"]), 2) if sc["scores"] else "-"
+                ws_res.append([
+                    sc["area"], sc["code"], sc["career"], sc["seats"],
+                    sc["post_opt1"], sc["ing_opt1"], sc["ing_opt2"], tot_ing,
+                    rem_seats, min_s, max_s
+                ])
+
+            for col in ws_res.columns:
+                max_len = max(len(str(cell.value or '')) for cell in col)
+                col_letter = openpyxl.utils.get_column_letter(col[0].column)
+                ws_res.column_dimensions[col_letter].width = max(max_len + 4, 14)
 
         # Pestaña de Ausentes (NSP) si existen
         if nsp_rows:

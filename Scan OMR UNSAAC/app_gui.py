@@ -19,6 +19,7 @@ import threading
 import os
 import json
 import webbrowser
+from datetime import datetime
 import cv2
 import numpy as np
 from batch_processor import OMRBatchProcessor
@@ -1529,8 +1530,16 @@ class OMRApp:
         c3 = tk.Frame(cards_row, bg=self.colors["surface_alt"], highlightbackground=self.colors["border"], highlightthickness=1, padx=10, pady=8)
         c3.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
         tk.Label(c3, text="3. 🔗 Match / Hoja A4 Completa", font=("Segoe UI", 9, "bold"), bg=self.colors["surface_alt"], fg="#065F46").pack(anchor="w")
-        self.match_stats_lbl = tk.Label(c3, textvariable=self.match_card_stats_var, font=("Segoe UI", 8, "bold"), bg=self.colors["surface_alt"], fg=self.colors["navy"])
+        self.match_stats_lbl = tk.Label(
+            c3,
+            textvariable=self.match_card_stats_var,
+            font=("Segoe UI", 8, "bold"),
+            bg=self.colors["surface_alt"],
+            fg=self.colors["navy"],
+            cursor="hand2",
+        )
         self.match_stats_lbl.pack(anchor="w", pady=(2, 6))
+        self.match_stats_lbl.bind("<Button-1>", lambda _e: self.open_search_filter_modal(initial_status="Sin Match (Solo ID / Resp.)"))
 
         c3_btns = tk.Frame(c3, bg=self.colors["surface_alt"])
         c3_btns.pack(fill=tk.X)
@@ -1634,6 +1643,7 @@ class OMRApp:
         footer = ttk.Frame(frame)
         footer.pack(fill=tk.X, pady=(6, 0))
         ttk.Button(footer, text="🔍 Buscar / Filtrar", command=self.open_search_filter_modal).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(footer, text="🔗 Sin Match", command=lambda: self.open_search_filter_modal(initial_status="Sin Match (Solo ID / Resp.)")).pack(side=tk.LEFT, padx=(0, 6))
         self.processed_pdfs_btn = ttk.Button(footer, text="📚 PDFs Procesados (0)", command=self.open_processed_files_dialog)
         self.processed_pdfs_btn.pack(side=tk.LEFT, padx=(0, 6))
         self.incidents_btn = ttk.Button(footer, text="⚠️ Incidencias de Escaneo (0)", command=self.open_incidents_dialog)
@@ -2888,7 +2898,7 @@ class OMRApp:
                 tag = "observed"
             elif "INGRESÓ" in adm_res:
                 tag = "admitted"
-            elif app_st.startswith(("SUGERENCIA_DNI", "DNI_DUDOSO", "DNI_ILEGIBLE", "NO_EN_PADRON")):
+            elif app_st.startswith(("SUGERENCIA_DNI", "DNI_DUDOSO", "DNI_ILEGIBLE", "NO_EN_PADRON", "DNI_DUPLICADO")):
                 tag = "roster_warn"
             elif "VERIFICADO_OK" in sync_st:
                 tag = "ok"
@@ -3057,7 +3067,7 @@ class OMRApp:
         inc_tree.focus(first_id)
         on_select()
 
-    def open_search_filter_modal(self):
+    def open_search_filter_modal(self, initial_status="Todos"):
         results = getattr(self, "last_results", [])
         win = tk.Toplevel(self.root)
         win.title("Buscar y Filtrar Resultados")
@@ -3073,24 +3083,34 @@ class OMRApp:
 
         ttk.Label(filt, text="Buscar (DNI / Nombre / Código / Carrera):").pack(side=tk.LEFT, padx=(0, 6))
         q_var = tk.StringVar()
-        q_entry = ttk.Entry(filt, textvariable=q_var, width=32)
-        q_entry.pack(side=tk.LEFT, padx=(0, 12))
+        q_entry = ttk.Entry(filt, textvariable=q_var, width=28)
+        q_entry.pack(side=tk.LEFT, padx=(0, 10))
 
         ttk.Label(filt, text="Área:").pack(side=tk.LEFT, padx=(0, 4))
         area_var = tk.StringVar(value="Todas")
         area_cb = ttk.Combobox(filt, textvariable=area_var, values=["Todas", "A", "B", "C", "D"], state="readonly", width=7)
-        area_cb.pack(side=tk.LEFT, padx=(0, 12))
+        area_cb.pack(side=tk.LEFT, padx=(0, 10))
 
         ttk.Label(filt, text="Estado:").pack(side=tk.LEFT, padx=(0, 4))
-        st_var = tk.StringVar(value="Todos")
+        valid_statuses = [
+            "Todos",
+            "Ingresó",
+            "No Ingresó",
+            "Sin Match (Solo ID / Resp.)",
+            "DNI Duplicado",
+            "Observado / Fraude",
+            "Padrón c/ Alerta",
+            "NSP",
+        ]
+        st_var = tk.StringVar(value=initial_status if initial_status in valid_statuses else "Todos")
         st_cb = ttk.Combobox(
             filt,
             textvariable=st_var,
-            values=["Todos", "Ingresó", "No Ingresó", "Observado / Fraude", "Padrón c/ Alerta", "NSP"],
+            values=valid_statuses,
             state="readonly",
-            width=18,
+            width=24,
         )
-        st_cb.pack(side=tk.LEFT, padx=(0, 12))
+        st_cb.pack(side=tk.LEFT, padx=(0, 10))
 
         count_lbl = ttk.Label(filt, text="", font=("Segoe UI", 9, "bold"), foreground="#1F4E79")
         count_lbl.pack(side=tk.RIGHT)
@@ -3144,11 +3164,15 @@ class OMRApp:
 
                 if st == "Ingresó" and "INGRESÓ" not in adm:
                     continue
-                elif st == "No Ingresó" and "NO INGRESÓ" not in adm:
+                elif st == "No Ingresó" and "NO INGRESÓ" not in adm and "NO ALCANZÓ" not in adm:
+                    continue
+                elif st == "Sin Match (Solo ID / Resp.)" and not conc.startswith(("ORPHAN_IDENTIFICATION", "ORPHAN_ANSWERS")):
+                    continue
+                elif st == "DNI Duplicado" and not app_s.startswith("DNI_DUPLICADO"):
                     continue
                 elif st == "Observado / Fraude" and ("FRAUDE" not in sync_s and "OBSERVADO" not in conc):
                     continue
-                elif st == "Padrón c/ Alerta" and not app_s.startswith(("SUGERENCIA_DNI", "DNI_DUDOSO", "DNI_ILEGIBLE", "NO_EN_PADRON")):
+                elif st == "Padrón c/ Alerta" and not app_s.startswith(("SUGERENCIA_DNI", "DNI_DUDOSO", "DNI_ILEGIBLE", "NO_EN_PADRON", "DNI_DUPLICADO")):
                     continue
                 elif st == "NSP" and not conc.startswith("NSP"):
                     continue
@@ -3517,11 +3541,40 @@ class OMRApp:
         refresh_sheet_history()
 
     def export_excel(self):
+        default_dir = getattr(self, "_last_export_dir", None)
+        if not default_dir or not os.path.isdir(default_dir):
+            desktop_dir = os.path.join(os.path.expanduser("~"), "Desktop")
+            docs_dir = os.path.join(os.path.expanduser("~"), "Documents")
+            default_dir = desktop_dir if os.path.isdir(desktop_dir) else (docs_dir if os.path.isdir(docs_dir) else os.getcwd())
+
+        stamp = datetime.now().strftime("%Y%m%d_%H%M")
+        save_path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Exportar Resultados Oficiales a Excel",
+            initialdir=default_dir,
+            initialfile=f"resultados_examen_unsaac_{stamp}.xlsx",
+            defaultextension=".xlsx",
+            filetypes=[("Libro de Excel (*.xlsx)", "*.xlsx")],
+        )
+        if not save_path:
+            return
+        self._last_export_dir = os.path.dirname(os.path.abspath(save_path))
         try:
-            path = self.processor.export_to_excel("resultados_examen.xlsx")
-            messagebox.showinfo("Exportación Exitosa", f"Archivo generado:\n{os.path.abspath(path)}")
+            path = self.processor.export_to_excel(save_path)
+            abs_path = os.path.abspath(path)
+            self.toast.show("Excel exportado", os.path.basename(abs_path), kind="success")
+            if messagebox.askyesno(
+                "Exportación Exitosa",
+                f"El archivo Excel multipestaña se guardó en:\n{abs_path}\n\n"
+                "Incluye: Resultados por Área, Resumen por Escuela, NSP, Incidencias y Auditoría.\n\n"
+                "¿Deseas abrir el archivo Excel ahora?"
+            ):
+                if os.name == "nt":
+                    os.startfile(abs_path)
+                else:
+                    webbrowser.open(f"file://{abs_path}")
         except Exception as e:
-            messagebox.showerror("Error", str(e))
+            messagebox.showerror("Error al Exportar", str(e))
 
     def start_mass_generation(self):
         try:
