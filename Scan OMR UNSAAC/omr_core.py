@@ -18,6 +18,7 @@ class OMREngine:
         self.target_w = target_w
         self.target_h = target_h
         self.last_markers_recovered = False
+        self._ring_kernel = None
         resolved_path = template_json_path if os.path.exists(template_json_path) else get_resource_path(template_json_path)
 
         with open(resolved_path, "r", encoding="utf-8") as f:
@@ -256,11 +257,82 @@ class OMREngine:
         except ValueError:
             return None
 
+    def _get_ring_kernel(self):
+        """Kernel anular cero-media para localizar los bordes circulares impresos de cada fila."""
+        if self._ring_kernel is None:
+            kern = np.zeros((41, 41), dtype=np.float32)
+            cv2.circle(kern, (20, 20), 16, 1.0, 2)
+            cv2.circle(kern, (20, 20), 10, -0.5, 2)
+            kern -= np.mean(kern)
+            self._ring_kernel = kern
+        return self._ring_kernel
+
+    def _estimate_answers_micro_shifts(self, img, bubbles):
+        """
+        Estima el micro-desplazamiento local (dx, dy) por bloque y fila alineando
+        contra los anillos circulares impresos de las burbujas para compensar el
+        estiramiento/curvatura del alimentador automático (ADF) del escáner.
+        Devuelve matrices enteras (sm_dx, sm_dy) de forma (4, 20), o ceros si
+        la imagen no corresponde a una ficha impresa estándar.
+        """
+        sm_dx = np.zeros((4, 20), dtype=np.int32)
+        sm_dy = np.zeros((4, 20), dtype=np.int32)
+        h, w = img.shape[:2]
+        if abs(w - 1500) > 250 or abs(h - 1500) > 250:
+            return sm_dx, sm_dy
+
+        opt_map = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
+        pts_grid = np.full((4, 20, 5, 2), -1, dtype=np.int32)
+        for b in bubbles:
+            q = b.get("question", 0)
+            oi = opt_map.get(b.get("option", ""), -1)
+            if 1 <= q <= 80 and oi >= 0:
+                blk = (q - 1) // 20
+                row = (q - 1) % 20
+                pts_grid[blk, row, oi] = (
+                    int(b["norm_x"] * w),
+                    int((1.0 - b["norm_y"]) * h),
+                )
+
+        if np.any(pts_grid < 0):
+            return sm_dx, sm_dy
+
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if len(img.shape) == 3 else img
+        resp = cv2.filter2D(255.0 - gray.astype(np.float32), cv2.CV_32F, self._get_ring_kernel())
+
+        xs_all = pts_grid[:, :, :, 0]
+        ys_all = pts_grid[:, :, :, 1]
+        best_scores = np.full((4, 20), -1e18, dtype=np.float32)
+        best_dx = np.zeros((4, 20), dtype=np.float32)
+        best_dy = np.zeros((4, 20), dtype=np.float32)
+
+        for dy in range(-12, 13):
+            y_idx = np.clip(ys_all + dy, 0, h - 1)
+            for dx in range(-8, 9):
+                x_idx = np.clip(xs_all + dx, 0, w - 1)
+                scores = resp[y_idx, x_idx].mean(axis=2)
+                mask = scores > best_scores
+                best_scores[mask] = scores[mask]
+                best_dx[mask] = dx
+                best_dy[mask] = dy
+
+        # Verificar presencia real de anillos impresos (evita derivas en láminas sintéticas lisas)
+        if float(np.median(best_scores)) < 4000.0:
+            return sm_dx, sm_dy
+
+        sm_dx = np.rint(
+            cv2.GaussianBlur(best_dx, (3, 5), 1.0, borderType=cv2.BORDER_REPLICATE)
+        ).astype(np.int32)
+        sm_dy = np.rint(
+            cv2.GaussianBlur(best_dy, (3, 5), 1.0, borderType=cv2.BORDER_REPLICATE)
+        ).astype(np.int32)
+        return sm_dx, sm_dy
+
     def read_answers_section(self, aligned_img):
         """
         Lee las respuestas desde una sección de respuestas alineada ortogonalmente
-        usando intensidad continua normalizada (P65) para detectar tanto trazos 2B
-        normales como marcas tenues con cero falsos positivos en burbujas vacías.
+        aplicando micro-centrado por bloque/fila sobre los anillos impresos y muestreo
+        de intensidad continua normalizada (P60) para estabilidad entre pasadas de escáner.
         """
         norm_gray = self._normalize_for_omr(aligned_img)
         answers_cfg = self.template["sections"]["answers"]
@@ -288,18 +360,21 @@ class OMREngine:
             else:
                 detected_theme = "SIN_TEMA"
                 
-        # 2. Leer Preguntas
+        # 2. Micro-centrar burbujas por bloque/fila y leer Preguntas
         bubbles = answers_cfg["bubbles"]
+        sm_dx, sm_dy = self._estimate_answers_micro_shifts(aligned_img, bubbles)
         questions = {}
         
         for b in bubbles:
             q = b["question"]
             if q not in questions:
                 questions[q] = []
-                
-            px_x = int(b["norm_x"] * w)
-            px_y = int((1.0 - b["norm_y"]) * h)
-            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
+
+            dx = int(sm_dx[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
+            dy = int(sm_dy[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
+            px_x = int(np.clip(int(b["norm_x"] * w) + dx, 0, w - 1))
+            px_y = int(np.clip(int((1.0 - b["norm_y"]) * h) + dy, 0, h - 1))
+            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=60)
             questions[q].append({
                 "option": b["option"],
                 "score": fill_score
@@ -314,8 +389,8 @@ class OMREngine:
             t1_val = top1["score"]
             t2_val = top2["score"]
             
-            if t1_val >= 0.10:
-                if (t2_val >= 0.10 and t2_val >= t1_val * 0.45) or (t1_val - t2_val) < 0.05:
+            if t1_val >= 0.115:
+                if (t2_val >= 0.115 and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05:
                     results[f"Q{q:02d}"] = "MULTIPLE_MARK"
                 else:
                     results[f"Q{q:02d}"] = top1["option"]
@@ -340,14 +415,17 @@ class OMREngine:
         h, w = overlay.shape[:2]
         answers_cfg = self.template["sections"]["answers"]
         r = int(w * 0.010)
+        sm_dx, sm_dy = self._estimate_answers_micro_shifts(overlay, answers_cfg["bubbles"])
         
         for b in answers_cfg["bubbles"]:
             q_num = b["question"]
             opt = b["option"]
             q_key = f"Q{q_num:02d}"
             
-            px_x = int(b["norm_x"] * w)
-            px_y = int((1.0 - b["norm_y"]) * h)
+            dx = int(sm_dx[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
+            dy = int(sm_dy[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
+            px_x = int(np.clip(int(b["norm_x"] * w) + dx, 0, w - 1))
+            px_y = int(np.clip(int((1.0 - b["norm_y"]) * h) + dy, 0, h - 1))
             
             marked = student_answers.get(q_key)
             correct_opt = target_key.get(q_key)
