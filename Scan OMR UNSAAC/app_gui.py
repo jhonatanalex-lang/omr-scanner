@@ -3024,15 +3024,29 @@ class OMRApp:
         paned = ttk.PanedWindow(win, orient=tk.HORIZONTAL)
         paned.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
-        left_nb = ttk.Notebook(paned)
+        left_container = ttk.Frame(paned)
         right_panel = ttk.LabelFrame(paned, text=" 🛠️ Resolución y Corrección Auditada ", padding=10)
-        paned.add(left_nb, weight=3)
+        paned.add(left_container, weight=3)
         paned.add(right_panel, weight=1)
+
+        # Barra de herramientas de Zoom y Navegación para el Auditor Visual
+        zoom_bar = ttk.Frame(left_container)
+        zoom_bar.pack(fill=tk.X, pady=(0, 4))
+        zoom_lbl_var = tk.StringVar(value="Zoom: Ajustado")
+        auditor_state = {
+            "pil_ans": None,
+            "pil_id": None,
+            "zoom_ans": 0.56,
+            "zoom_id": 0.68,
+        }
+
+        left_nb = ttk.Notebook(left_container)
+        left_nb.pack(fill=tk.BOTH, expand=True)
 
         # Tab 1: Hoja de Respuestas
         tab_ans = ttk.Frame(left_nb)
         left_nb.add(tab_ans, text=" 📝 Hoja de Respuestas (Auditada) ")
-        cv = tk.Canvas(tab_ans, bg="#EAEAEA")
+        cv = tk.Canvas(tab_ans, bg="#EAEAEA", cursor="fleur")
         v_bar = ttk.Scrollbar(tab_ans, orient=tk.VERTICAL, command=cv.yview)
         h_bar = ttk.Scrollbar(tab_ans, orient=tk.HORIZONTAL, command=cv.xview)
         cv.configure(xscrollcommand=h_bar.set, yscrollcommand=v_bar.set)
@@ -3043,7 +3057,7 @@ class OMRApp:
         # Tab 2: Hoja de Identificación (DNI y Firma manuscrita)
         tab_id = ttk.Frame(left_nb)
         left_nb.add(tab_id, text=" 🪪 Hoja de Identificación (DNI / Firma) ")
-        cv_id = tk.Canvas(tab_id, bg="#EAEAEA")
+        cv_id = tk.Canvas(tab_id, bg="#EAEAEA", cursor="fleur")
         v_bar_id = ttk.Scrollbar(tab_id, orient=tk.VERTICAL, command=cv_id.yview)
         h_bar_id = ttk.Scrollbar(tab_id, orient=tk.HORIZONTAL, command=cv_id.xview)
         cv_id.configure(xscrollcommand=h_bar_id.set, yscrollcommand=v_bar_id.set)
@@ -3053,8 +3067,70 @@ class OMRApp:
 
         audit_data = self.processor.get_sheet_audit_data(sheet_code)
 
-        def render_images(cur_area, cur_theme):
+        def _redraw_canvases():
             from PIL import Image, ImageTk
+
+            pil_ans = auditor_state["pil_ans"]
+            if pil_ans is not None:
+                sc_a = max(0.25, min(2.0, auditor_state["zoom_ans"]))
+                auditor_state["zoom_ans"] = sc_a
+                dw = max(200, int(pil_ans.width * sc_a))
+                dh = max(200, int(pil_ans.height * sc_a))
+                tk_img = ImageTk.PhotoImage(pil_ans.resize((dw, dh), Image.Resampling.LANCZOS))
+                cv.delete("all")
+                cv.image_ref = tk_img
+                cv.create_image(15, 15, anchor="nw", image=tk_img)
+                cv.config(scrollregion=(0, 0, dw + 30, dh + 30))
+
+            pil_id = auditor_state["pil_id"]
+            cv_id.delete("all")
+            if pil_id is not None:
+                sc_i = max(0.25, min(2.2, auditor_state["zoom_id"]))
+                auditor_state["zoom_id"] = sc_i
+                idw = max(180, int(pil_id.width * sc_i))
+                idh = max(250, int(pil_id.height * sc_i))
+                tk_id_img = ImageTk.PhotoImage(pil_id.resize((idw, idh), Image.Resampling.LANCZOS))
+                cv_id.image_ref = tk_id_img
+                cv_id.create_image(15, 15, anchor="nw", image=tk_id_img)
+                cv_id.config(scrollregion=(0, 0, idw + 30, idh + 30))
+            else:
+                cv_id.create_text(220, 120, text="Imagen de Identificación no disponible para este registro.", fill="#555555", font=("Segoe UI", 10))
+
+            cur_tab = left_nb.index(left_nb.select())
+            cur_sc = auditor_state["zoom_ans"] if cur_tab == 0 else auditor_state["zoom_id"]
+            zoom_lbl_var.set(f"Zoom: {int(cur_sc * 100)}%")
+
+        def _change_zoom(delta=None, set_val=None, fit_width=False):
+            cur_tab = left_nb.index(left_nb.select())
+            key = "zoom_ans" if cur_tab == 0 else "zoom_id"
+            pil_cur = auditor_state["pil_ans"] if cur_tab == 0 else auditor_state["pil_id"]
+            c_cur = cv if cur_tab == 0 else cv_id
+            if fit_width and pil_cur is not None:
+                c_cur.update_idletasks()
+                avail = max(350, c_cur.winfo_width() - 36)
+                auditor_state[key] = max(0.25, min(1.8, avail / max(1, pil_cur.width)))
+            elif set_val is not None:
+                auditor_state[key] = set_val
+            elif delta is not None:
+                auditor_state[key] += delta
+            _redraw_canvases()
+
+        ttk.Button(zoom_bar, text="🔍+", width=5, command=lambda: _change_zoom(delta=0.12)).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(zoom_bar, text="🔍-", width=5, command=lambda: _change_zoom(delta=-0.12)).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(zoom_bar, text="📐 Ajustar al ancho", command=lambda: _change_zoom(fit_width=True)).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(zoom_bar, text="100%", width=6, command=lambda: _change_zoom(set_val=1.0)).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Label(zoom_bar, textvariable=zoom_lbl_var, font=("Segoe UI", 8, "bold"), foreground="#0F2942").pack(side=tk.LEFT)
+        ttk.Label(zoom_bar, text="💡 Rueda: desplazar  •  Ctrl+Rueda: zoom  •  Arrastrar: mover", font=("Segoe UI", 8), foreground="#64748B").pack(side=tk.RIGHT)
+
+        for target_cv in (cv, cv_id):
+            target_cv.bind("<MouseWheel>", lambda e, c=target_cv: c.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+            target_cv.bind("<Control-MouseWheel>", lambda e: _change_zoom(delta=(0.10 if e.delta > 0 else -0.10)))
+            target_cv.bind("<ButtonPress-1>", lambda e, c=target_cv: c.scan_mark(e.x, e.y))
+            target_cv.bind("<B1-Motion>", lambda e, c=target_cv: c.scan_dragto(e.x, e.y, gain=1))
+        left_nb.bind("<<NotebookTabChanged>>", lambda _e: _redraw_canvases())
+
+        def render_images(cur_area, cur_theme):
+            from PIL import Image
             data = self.processor.get_sheet_audit_data(sheet_code)
             st_answers = data.get("answers_dict", {})
             real_img_path = data.get("ans_image_path", "")
@@ -3075,31 +3151,16 @@ class OMRApp:
             temp_overlay_path = os.path.join("temp_preview", f"audit_{sheet_code}.png")
             cv2.imwrite(temp_overlay_path, audit_overlay)
 
-            pil_img = Image.open(temp_overlay_path)
-            disp_w = 800
-            disp_h = int((disp_w / pil_img.width) * pil_img.height)
-            pil_resized = pil_img.resize((disp_w, disp_h), Image.Resampling.LANCZOS)
-            tk_img = ImageTk.PhotoImage(pil_resized)
-            cv.delete("all")
-            cv.image_ref = tk_img
-            cv.create_image(15, 15, anchor="nw", image=tk_img)
-            cv.config(scrollregion=(0, 0, disp_w + 30, disp_h + 30))
-
-            cv_id.delete("all")
+            auditor_state["pil_ans"] = Image.open(temp_overlay_path).copy()
             if id_img_path and os.path.exists(id_img_path):
-                pil_id = Image.open(id_img_path)
-                id_disp_w = 520
-                id_disp_h = int((id_disp_w / pil_id.width) * pil_id.height)
-                pil_id_res = pil_id.resize((id_disp_w, id_disp_h), Image.Resampling.LANCZOS)
-                tk_id_img = ImageTk.PhotoImage(pil_id_res)
-                cv_id.image_ref = tk_id_img
-                cv_id.create_image(15, 15, anchor="nw", image=tk_id_img)
-                cv_id.config(scrollregion=(0, 0, id_disp_w + 30, id_disp_h + 30))
+                auditor_state["pil_id"] = Image.open(id_img_path).copy()
             else:
-                cv_id.create_text(220, 120, text="Imagen de Identificación no disponible para este registro.", fill="#555555", font=("Segoe UI", 10))
+                auditor_state["pil_id"] = None
+            _redraw_canvases()
 
         try:
             render_images(area, theme)
+            win.after(80, lambda: _change_zoom(fit_width=True))
         except Exception as err:
             cv.create_text(200, 100, text=f"No se pudo cargar la vista de imagen:\n{str(err)}", fill="red", font=("Segoe UI", 10))
 

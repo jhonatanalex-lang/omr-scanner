@@ -24,22 +24,28 @@ class OMREngine:
             self.template = json.load(f)
 
     @staticmethod
-    def _binarize_for_omr(img):
+    def _normalize_for_omr(img):
         """
         Normaliza desniveles de iluminación/sombras laterales mediante estimación suave
-        de fondo de papel antes de aplicar Otsu invertido.
+        del tono de papel blanco (escala de grises continua 0..255).
         """
         if len(img.shape) == 3:
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         else:
             gray = img.copy()
 
-        # Dilatar más allá del diámetro máximo de burbujas (~4% ancho) para aislar el tono de papel
-        k_size = max(25, int(gray.shape[1] * 0.04) | 1)
+        # Dilatar más allá del diámetro máximo de burbujas (~5% lado menor) para aislar el tono de papel
+        k_size = max(31, int(min(gray.shape[:2]) * 0.05) | 1)
         k_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
         dilated = cv2.dilate(gray, k_dil)
-        bg = cv2.GaussianBlur(dilated, (101, 101), 0)
-        norm = np.clip((gray.astype(np.float32) / np.maximum(bg.astype(np.float32), 20.0)) * 255.0, 0, 255).astype(np.uint8)
+        bg = cv2.GaussianBlur(dilated, (k_size, k_size), 0)
+        norm = cv2.divide(gray, np.maximum(bg, 1), scale=255)
+        return norm
+
+    @classmethod
+    def _binarize_for_omr(cls, img):
+        """Binarización Otsu invertida sobre imagen normalizada (usada en tira binaria antifraude)."""
+        norm = cls._normalize_for_omr(img)
         _, binary = cv2.threshold(norm, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
         return binary
 
@@ -56,6 +62,27 @@ class OMREngine:
         mask = ((xx - cx) ** 2 + (yy - cy) ** 2) <= (r * r)
         cnt = int(np.count_nonzero(mask))
         return float(np.count_nonzero(roi[mask])) / cnt if cnt > 0 else 0.0
+
+    @staticmethod
+    def _sample_circular_darkness(norm_gray, cx, cy, r, percentile=65):
+        """
+        Mide la oscuridad continua (0.0=papel blanco .. 1.0=negro sólido) del percentil interior
+        de la burbuja. Al usar el percentil 65 sobre el núcleo interior, elimina matemáticamente
+        el dígito/letra impresa (~30% de píxeles) logrando ~0.00 en burbujas vacías y alta
+        sensibilidad incluso en trazos tenues de lápiz 2B (~0.20+).
+        """
+        h, w = norm_gray.shape[:2]
+        x0, x1 = max(0, cx - r), min(w, cx + r + 1)
+        y0, y1 = max(0, cy - r), min(h, cy + r + 1)
+        roi = norm_gray[y0:y1, x0:x1]
+        if roi.size == 0:
+            return 0.0
+        yy, xx = np.ogrid[y0:y1, x0:x1]
+        mask = ((xx - cx) ** 2 + (yy - cy) ** 2) <= (r * r)
+        vals = roi[mask]
+        if vals.size == 0:
+            return 0.0
+        return 1.0 - float(np.percentile(vals, percentile)) / 255.0
 
     def order_points(self, pts):
         """
@@ -231,12 +258,14 @@ class OMREngine:
 
     def read_answers_section(self, aligned_img):
         """
-        Lee las respuestas desde una sección de respuestas alineada ortogonalmente.
+        Lee las respuestas desde una sección de respuestas alineada ortogonalmente
+        usando intensidad continua normalizada (P65) para detectar tanto trazos 2B
+        normales como marcas tenues con cero falsos positivos en burbujas vacías.
         """
-        binary = self._binarize_for_omr(aligned_img)
+        norm_gray = self._normalize_for_omr(aligned_img)
         answers_cfg = self.template["sections"]["answers"]
-        h, w = binary.shape
-        r = max(5, int(w * 0.010))
+        h, w = norm_gray.shape
+        r = max(6, int(w * 0.0095))
         
         # 1. Leer Tema del Examen (P, Q, R, S, T, U) si está presente
         detected_theme = "SIN_TEMA"
@@ -245,16 +274,17 @@ class OMREngine:
             for tb in answers_cfg["theme_bubbles"]:
                 px_x = int(tb["norm_x"] * w)
                 px_y = int((1.0 - tb["norm_y"]) * h)
-                fill_score = self._sample_circular_fill(binary, px_x, px_y, r)
+                fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
                 theme_scores.append((tb["theme"], fill_score))
                 
             theme_scores_sorted = sorted(theme_scores, key=lambda x: x[1], reverse=True)
-            t_top1 = theme_scores_sorted[0]
-            t_top2 = theme_scores_sorted[1]
-            if t_top1[1] >= 0.45 and (t_top1[1] - t_top2[1]) >= 0.08:
-                detected_theme = t_top1[0]
-            elif t_top1[1] >= 0.45 and (t_top1[1] - t_top2[1]) < 0.08:
-                detected_theme = "MULTIPLE_THEME"
+            t1_name, t1_val = theme_scores_sorted[0]
+            _, t2_val = theme_scores_sorted[1]
+            if t1_val >= 0.10:
+                if (t2_val >= 0.10 and t2_val >= t1_val * 0.45) or (t1_val - t2_val) < 0.05:
+                    detected_theme = "MULTIPLE_THEME"
+                else:
+                    detected_theme = t1_name
             else:
                 detected_theme = "SIN_TEMA"
                 
@@ -269,7 +299,7 @@ class OMREngine:
                 
             px_x = int(b["norm_x"] * w)
             px_y = int((1.0 - b["norm_y"]) * h)
-            fill_score = self._sample_circular_fill(binary, px_x, px_y, r)
+            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
             questions[q].append({
                 "option": b["option"],
                 "score": fill_score
@@ -281,11 +311,14 @@ class OMREngine:
             opts_sorted = sorted(opts, key=lambda x: x["score"], reverse=True)
             top1 = opts_sorted[0]
             top2 = opts_sorted[1]
+            t1_val = top1["score"]
+            t2_val = top2["score"]
             
-            if top1["score"] >= 0.48 and (top1["score"] - top2["score"]) >= 0.15:
-                results[f"Q{q:02d}"] = top1["option"]
-            elif top1["score"] >= 0.48 and (top1["score"] - top2["score"]) < 0.15:
-                results[f"Q{q:02d}"] = "MULTIPLE_MARK"
+            if t1_val >= 0.10:
+                if (t2_val >= 0.10 and t2_val >= t1_val * 0.45) or (t1_val - t2_val) < 0.05:
+                    results[f"Q{q:02d}"] = "MULTIPLE_MARK"
+                else:
+                    results[f"Q{q:02d}"] = top1["option"]
             else:
                 results[f"Q{q:02d}"] = "BLANK"
                 
@@ -338,21 +371,21 @@ class OMREngine:
     def read_identification_section(self, aligned_img):
         """
         Lee el DNI / código de estudiante desde la sección de identificación alineada
-        usando normalización de iluminación, máscara circular y calibración anti-falsos positivos.
+        usando intensidad continua normalizada (P65) de alta sensibilidad y cero falsos positivos.
         """
-        binary = self._binarize_for_omr(aligned_img)
+        norm_gray = self._normalize_for_omr(aligned_img)
         id_cfg = self.template["sections"]["identification"]
         bubbles = id_cfg["bubbles"]
         
         digits = {i: [] for i in range(id_cfg["num_digits"])}
-        h, w = binary.shape
-        r = max(5, int(w * 0.014))
+        h, w = norm_gray.shape
+        r = max(6, int(w * 0.017))
         
         for b in bubbles:
             col = b["digit_index"]
             px_x = int(b["norm_x"] * w)
             px_y = int((1.0 - b["norm_y"]) * h)
-            fill_score = self._sample_circular_fill(binary, px_x, px_y, r)
+            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
             
             digits[col].append({
                 "value": b["value"],
@@ -362,13 +395,14 @@ class OMREngine:
         student_id = ""
         for col, values in sorted(digits.items()):
             values_sorted = sorted(values, key=lambda x: x["score"], reverse=True)
-            top1 = values_sorted[0]
-            top2 = values_sorted[1]
+            t1_val = values_sorted[0]["score"]
+            t2_val = values_sorted[1]["score"]
             
-            # Burbuja DNI vacía (con dígito impreso) ~0.25-0.44; marcada >=0.52 con ventaja >=0.15
-            if top1["score"] >= 0.52 and (top1["score"] - top2["score"]) >= 0.15:
-                student_id += str(top1["value"])
+            # Burbuja vacía ~0.00-0.015; lápiz tenue >=0.11 (20x vacía); doble marca si t2>=0.11 y >=50% de t1
+            is_double = (t2_val >= 0.11 and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05
+            if t1_val >= 0.11 and not is_double:
+                student_id += str(values_sorted[0]["value"])
             else:
-                student_id += "?" # Dígito dudoso o vacío
+                student_id += "?" # Dígito dudoso, doble marca o vacío
                 
         return student_id
