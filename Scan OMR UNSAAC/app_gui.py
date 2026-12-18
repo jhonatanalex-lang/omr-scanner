@@ -52,11 +52,14 @@ def show_eula_dialog(parent):
     dlg.configure(bg="#F8FAFC")
     dlg.resizable(True, True)
     try:
-        dlg.transient(parent)
+        if parent is not None and parent.winfo_exists() and parent.winfo_viewable():
+            dlg.transient(parent)
         dlg.grab_set()
     except Exception:
         pass
     center_window(dlg, 620, 460, parent=parent)
+    dlg.deiconify()
+    dlg.lift()
 
     hdr = tk.Frame(dlg, bg="#0F2942", height=48)
     hdr.pack(fill=tk.X)
@@ -92,12 +95,29 @@ def show_license_activation_dialog(parent, initial_info=None, allow_continue_onl
     dlg.title(f"Activación de Licencia — {APP_NAME}")
     dlg.configure(bg="#F8FAFC")
     dlg.resizable(False, False)
+    _lic_icon = load_resized_logo(get_resource_path("unsaac_logo.png"), size=(64, 64))
+    if _lic_icon is not None:
+        try:
+            dlg._lic_icon = _lic_icon
+            dlg.iconphoto(False, _lic_icon)
+        except Exception:
+            pass
+    parent_visible = bool(parent is not None and parent.winfo_exists() and parent.winfo_viewable())
     try:
-        dlg.transient(parent)
+        if parent_visible:
+            dlg.transient(parent)
         dlg.grab_set()
     except Exception:
         pass
-    center_window(dlg, 650, 520, parent=parent)
+    center_window(dlg, 650, 520, parent=parent if parent_visible else None)
+    dlg.deiconify()
+    dlg.lift()
+    dlg.focus_force()
+    try:
+        dlg.attributes("-topmost", True)
+        dlg.after(180, lambda: dlg.winfo_exists() and dlg.attributes("-topmost", False))
+    except Exception:
+        pass
 
     hdr = tk.Frame(dlg, bg="#0F2942", height=62)
     hdr.pack(fill=tk.X)
@@ -4202,32 +4222,54 @@ class OMRApp:
             open_btn.pack(side=tk.LEFT)
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    root.withdraw()
-    splash = SplashScreen(
-        root,
-        app_name=APP_NAME,
-        version_str=APP_VERSION,
-        logo_path=get_resource_path("unsaac_logo.png"),
-    )
-    splash.set_progress(10, "Verificando licencia del sistema...")
-    active_lic = load_active_license()
-    if not active_lic.get("valid"):
-        splash.close()
-        splash = None
-        activated = show_license_activation_dialog(root, initial_info=active_lic, allow_continue_only=False)
-        if not activated or not activated.get("valid"):
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        splash = SplashScreen(
+            root,
+            app_name=APP_NAME,
+            version_str=APP_VERSION,
+            logo_path=get_resource_path("unsaac_logo.png"),
+        )
+        splash.set_progress(10, "Verificando licencia del sistema...")
+        active_lic = load_active_license()
+        if not active_lic.get("valid"):
+            splash.close()
+            splash = None
+            activated = show_license_activation_dialog(root, initial_info=active_lic, allow_continue_only=False)
+            if not activated or not activated.get("valid"):
+                try:
+                    root.destroy()
+                except Exception:
+                    pass
+                sys.exit(0)
+            active_lic = activated
+
+        app = OMRApp(root, splash=splash, license_info=active_lic)
+        center_window(root, 1180, 720, parent=None)
+        if splash is not None:
+            root.after(240, lambda: (splash.close(), root.deiconify(), root.lift()))
+        else:
+            root.after(60, lambda: (root.deiconify(), root.lift()))
+        root.mainloop()
+    except Exception as _fatal_exc:
+        import traceback
+        _tb = traceback.format_exc()
+        _log_path = os.path.join(get_data_dir(), "startup_error.log")
+        try:
+            with open(_log_path, "w", encoding="utf-8") as _lf:
+                _lf.write(_tb)
+        except Exception:
+            pass
+        if os.name == "nt":
             try:
-                root.destroy()
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(
+                    0,
+                    f"No se pudo iniciar {APP_NAME}:\n\n{_fatal_exc}\n\nDetalle guardado en:\n{_log_path}",
+                    f"Error de inicio — {APP_NAME}",
+                    0x10,
+                )
             except Exception:
                 pass
-            sys.exit(0)
-        active_lic = activated
-
-    app = OMRApp(root, splash=splash, license_info=active_lic)
-    center_window(root, 1180, 720, parent=None)
-    if splash is not None:
-        root.after(240, lambda: (splash.close(), root.deiconify(), root.lift()))
-    else:
-        root.after(60, lambda: (root.deiconify(), root.lift()))
-    root.mainloop()
+        raise
