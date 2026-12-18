@@ -91,6 +91,7 @@ def build_pyinstaller_bundle():
         "unsaac_schools.json",
         "template_coords.json",
         "omr_sheet_master.pdf",
+        "EULA_Licencia.txt",
     ]
 
     cmd = [
@@ -127,6 +128,8 @@ def build_pyinstaller_bundle():
         "reportlab.graphics.barcode.ecc200datamatrix",
         "--hidden-import",
         "PIL._tkinter_finder",
+        "--hidden-import",
+        "cryptography.hazmat.primitives.asymmetric.ed25519",
     ]
 
     for rel in data_files:

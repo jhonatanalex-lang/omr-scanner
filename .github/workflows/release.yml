@@ -49,6 +49,7 @@ jobs:
         shell: pwsh
         run: |
           python "Scan OMR UNSAAC/tests/test_updater.py"
+          python "Scan OMR UNSAAC/tests/test_licensing.py"
           python "Scan OMR UNSAAC/tests/test_pipeline.py"
           python "Scan OMR UNSAAC/tests/test_auto_orientation.py"
           python "Scan OMR UNSAAC/tests/test_batch_history_and_perf.py"

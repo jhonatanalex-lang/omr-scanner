@@ -14,9 +14,10 @@ Pestañas:
 """
 
 import tkinter as tk
-from tkinter import ttk, filedialog
+from tkinter import ttk, filedialog, scrolledtext
 import threading
 import os
+import sys
 import json
 import webbrowser
 from datetime import datetime
@@ -26,6 +27,12 @@ from batch_processor import OMRBatchProcessor
 from generate_batch_sheets import generate_mass_omr_sheets
 from version import APP_NAME, APP_VERSION, get_data_dir, get_resource_path, is_frozen
 from updater import check_for_updates, download_installer, launch_installer
+from licensing import (
+    get_hardware_id,
+    install_license_token,
+    load_active_license,
+    load_eula_text,
+)
 from win_dnd import enable_file_drop
 from ui_notifications import (
     ModernMessageBox,
@@ -37,11 +44,207 @@ from ui_notifications import (
 
 messagebox = ModernMessageBox()
 
+
+def show_eula_dialog(parent):
+    """Muestra el Acuerdo de Licencia de Uso y Propiedad Intelectual (EULA)."""
+    dlg = tk.Toplevel(parent)
+    dlg.title(f"Acuerdo de Licencia (EULA) — {APP_NAME}")
+    dlg.configure(bg="#F8FAFC")
+    dlg.resizable(True, True)
+    try:
+        dlg.transient(parent)
+        dlg.grab_set()
+    except Exception:
+        pass
+    center_window(dlg, 620, 460, parent=parent)
+
+    hdr = tk.Frame(dlg, bg="#0F2942", height=48)
+    hdr.pack(fill=tk.X)
+    tk.Label(
+        hdr,
+        text="📜 Acuerdo de Licencia y Propiedad Intelectual",
+        fg="#FFFFFF",
+        bg="#0F2942",
+        font=("Segoe UI", 11, "bold"),
+        padx=16,
+        pady=11,
+    ).pack(anchor="w")
+
+    txt = scrolledtext.ScrolledText(dlg, font=("Consolas", 9), wrap=tk.WORD, bg="#FFFFFF", fg="#0F172A")
+    txt.pack(fill=tk.BOTH, expand=True, padx=14, pady=12)
+    txt.insert("1.0", load_eula_text())
+    txt.config(state=tk.DISABLED)
+
+    ttk.Button(dlg, text="Cerrar", command=dlg.destroy).pack(pady=(0, 12))
+    dlg.wait_window()
+
+
+def show_license_activation_dialog(parent, initial_info=None, allow_continue_only=False):
+    """
+    Ventana modal profesional para activar o renovar la licencia offline (Ed25519).
+    Retorna el dict de licencia válida activada, o None si el usuario cierra sin activar.
+    """
+    info = initial_info or load_active_license()
+    hwid = info.get("local_hwid") or get_hardware_id()
+    result_holder = {"license": None}
+
+    dlg = tk.Toplevel(parent)
+    dlg.title(f"Activación de Licencia — {APP_NAME}")
+    dlg.configure(bg="#F8FAFC")
+    dlg.resizable(False, False)
+    try:
+        dlg.transient(parent)
+        dlg.grab_set()
+    except Exception:
+        pass
+    center_window(dlg, 650, 520, parent=parent)
+
+    hdr = tk.Frame(dlg, bg="#0F2942", height=62)
+    hdr.pack(fill=tk.X)
+    tk.Label(
+        hdr,
+        text=f"🔑 Activación de Licencia — {APP_NAME}",
+        fg="#FFFFFF",
+        bg="#0F2942",
+        font=("Segoe UI", 12, "bold"),
+        padx=18,
+        pady=6,
+    ).pack(anchor="w", pady=(8, 0))
+    tk.Label(
+        hdr,
+        text="Protección de propiedad intelectual y autorización por equipo/oficina",
+        fg="#CBD5E1",
+        bg="#0F2942",
+        font=("Segoe UI", 8),
+        padx=18,
+    ).pack(anchor="w", pady=(0, 8))
+
+    body = tk.Frame(dlg, bg="#F8FAFC", padx=18, pady=14)
+    body.pack(fill=tk.BOTH, expand=True)
+
+    # Banner de estado actual
+    reason = info.get("reason") or "Se requiere una licencia válida para continuar."
+    status_bg = "#ECFDF5" if info.get("valid") else "#FEF3C7"
+    status_fg = "#065F46" if info.get("valid") else "#92400E"
+    status_bd = "#A7F3D0" if info.get("valid") else "#FCD34D"
+    st_box = tk.Frame(body, bg=status_bg, highlightbackground=status_bd, highlightthickness=1, padx=10, pady=8)
+    st_box.pack(fill=tk.X, pady=(0, 10))
+    tk.Label(
+        st_box,
+        text=reason,
+        bg=status_bg,
+        fg=status_fg,
+        font=("Segoe UI", 9, "bold"),
+        wraplength=580,
+        justify="left",
+    ).pack(anchor="w")
+
+    # Hardware ID del equipo
+    hw_frame = ttk.LabelFrame(body, text=" 1. Envía este ID de Equipo al Autor para obtener tu clave ", padding=10)
+    hw_frame.pack(fill=tk.X, pady=(0, 10))
+    hw_row = tk.Frame(hw_frame)
+    hw_row.pack(fill=tk.X)
+
+    hw_var = tk.StringVar(value=hwid)
+    hw_entry = tk.Entry(
+        hw_row,
+        textvariable=hw_var,
+        font=("Consolas", 12, "bold"),
+        fg="#0F2942",
+        bg="#EFF6FF",
+        readonlybackground="#EFF6FF",
+        relief="solid",
+        bd=1,
+        state="readonly",
+    )
+    hw_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8), ipady=4)
+
+    def _copy_hwid():
+        dlg.clipboard_clear()
+        dlg.clipboard_append(hwid)
+        messagebox.showinfo("ID Copiado", f"ID de equipo copiado al portapapeles:\n{hwid}", parent=dlg)
+
+    ttk.Button(hw_row, text="📋 Copiar ID de Equipo", command=_copy_hwid).pack(side=tk.RIGHT)
+
+    # Ingreso de clave o archivo .lic
+    key_frame = ttk.LabelFrame(body, text=" 2. Pega tu Clave de Licencia (OMRLIC1...) o carga un archivo .lic ", padding=10)
+    key_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
+
+    token_txt = scrolledtext.ScrolledText(key_frame, height=7, font=("Consolas", 9), wrap=tk.WORD)
+    token_txt.pack(fill=tk.BOTH, expand=True, pady=(0, 8))
+
+    def _load_lic_file():
+        fpath = filedialog.askopenfilename(
+            parent=dlg,
+            title="Seleccionar archivo de licencia (.lic)",
+            filetypes=[("Archivo de Licencia OMR", "*.lic *.txt"), ("Todos los archivos", "*.*")],
+        )
+        if not fpath:
+            return
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            token_txt.delete("1.0", tk.END)
+            token_txt.insert("1.0", content)
+        except Exception as exc:
+            messagebox.showerror("Error", f"No se pudo leer el archivo:\n{exc}", parent=dlg)
+
+    def _activate():
+        raw = token_txt.get("1.0", tk.END).strip()
+        if not raw:
+            messagebox.showwarning("Falta clave", "Pega una clave OMRLIC1 o carga un archivo .lic.", parent=dlg)
+            return
+        res = install_license_token(raw)
+        if not res.get("valid"):
+            messagebox.showerror("Licencia Inválida", res.get("reason", "Clave rechazada."), parent=dlg)
+            return
+        result_holder["license"] = res
+        vig = "Perpetua" if res.get("is_perpetual") else f"Hasta {res.get('expires')}"
+        messagebox.showinfo(
+            "Licencia Activada",
+            f"✅ ¡Licencia verificada y activada!\n\n"
+            f"Oficina / Titular: {res.get('holder')}\n"
+            f"ID de Licencia: {res.get('license_id') or '-'}\n"
+            f"Vigencia: {vig}",
+            parent=dlg,
+        )
+        dlg.destroy()
+
+    mid_btns = tk.Frame(key_frame)
+    mid_btns.pack(fill=tk.X)
+    ttk.Button(mid_btns, text="📂 Cargar archivo .lic...", command=_load_lic_file).pack(side=tk.LEFT)
+    ttk.Button(mid_btns, text="📜 Ver Acuerdo (EULA)", command=lambda: show_eula_dialog(dlg)).pack(side=tk.RIGHT)
+
+    # Barra inferior
+    bottom = tk.Frame(body, bg="#F8FAFC")
+    bottom.pack(fill=tk.X)
+    tk.Button(
+        bottom,
+        text="✅ Activar Licencia",
+        command=_activate,
+        bg="#059669",
+        fg="#FFFFFF",
+        font=("Segoe UI", 10, "bold"),
+        relief="flat",
+        padx=18,
+        pady=7,
+        cursor="hand2",
+    ).pack(side=tk.LEFT)
+
+    cancel_txt = "Cerrar" if allow_continue_only else "Salir"
+    ttk.Button(bottom, text=cancel_txt, command=dlg.destroy).pack(side=tk.RIGHT)
+
+    dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
+    dlg.wait_window()
+    return result_holder["license"]
+
+
 class OMRApp:
-    def __init__(self, root, splash=None):
+    def __init__(self, root, splash=None, license_info=None):
         self.root = root
         messagebox.default_parent = root
         self.toast = ToastManager(root)
+        self.license_info = license_info or load_active_license()
 
         if is_frozen():
             os.chdir(get_data_dir())
@@ -74,6 +277,16 @@ class OMRApp:
 
         if splash:
             splash.set_progress(100, "¡Sistema listo!")
+        days_rem = self.license_info.get("days_remaining")
+        if self.license_info.get("valid") and days_rem is not None and days_rem <= 15:
+            self.root.after(
+                1200,
+                lambda d=days_rem: self.toast.show(
+                    "Licencia próxima a vencer",
+                    f"Tu licencia vence en {d} día(s). Solicita renovación al autor.",
+                    kind="warn",
+                ),
+            )
         # Verificar actualizaciones en segundo plano sin bloquear el arranque (tolerante a modo offline)
         self.root.after(1500, lambda: self.check_updates_async(silent_if_latest=True))
 
@@ -169,6 +382,26 @@ class OMRApp:
             pady=3,
         )
         self.version_badge_lbl.pack(side=tk.LEFT, padx=(0, 8))
+
+        lic_holder = (self.license_info.get("holder") or "Sin licencia").strip()
+        if len(lic_holder) > 22:
+            lic_holder = lic_holder[:20].rstrip() + "…"
+        self.license_btn = tk.Button(
+            header_right,
+            text=f"🔑 {lic_holder}",
+            command=self.open_license_info_dialog,
+            bg="#065F46" if self.license_info.get("valid") else "#B45309",
+            fg="#FFFFFF",
+            activebackground="#047857",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            bd=0,
+            padx=9,
+            pady=4,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        )
+        self.license_btn.pack(side=tk.LEFT, padx=(0, 6))
 
         self.open_data_btn = tk.Button(
             header_right,
@@ -3625,6 +3858,73 @@ class OMRApp:
         threading.Thread(target=_worker, daemon=True).start()
 
     # =========================================================================
+    # GESTIÓN DE LICENCIA Y PROPIEDAD INTELECTUAL
+    # =========================================================================
+    def open_license_info_dialog(self):
+        """Muestra el estado detallado de la licencia actual y permite renovarla o ver el EULA."""
+        info = load_active_license()
+        self.license_info = info
+        vig = "Perpetua" if info.get("is_perpetual") else (
+            f"{info.get('expires')} ({info.get('days_remaining')} día(s) restante(s))"
+            if info.get("valid") else (info.get("expires") or "-")
+        )
+        dlg = tk.Toplevel(self.root)
+        dlg.title(f"Información de Licencia — {APP_NAME}")
+        dlg.configure(bg="#F8FAFC")
+        dlg.resizable(False, False)
+        dlg.transient(self.root)
+        dlg.grab_set()
+        center_window(dlg, 560, 390, parent=self.root)
+
+        hdr = tk.Frame(dlg, bg="#0F2942", height=52)
+        hdr.pack(fill=tk.X)
+        tk.Label(
+            hdr,
+            text=f"🔑 Licencia y Propiedad Intelectual — {APP_NAME}",
+            fg="#FFFFFF",
+            bg="#0F2942",
+            font=("Segoe UI", 11, "bold"),
+            padx=16,
+            pady=13,
+        ).pack(anchor="w")
+
+        body = tk.Frame(dlg, bg="#F8FAFC", padx=18, pady=14)
+        body.pack(fill=tk.BOTH, expand=True)
+
+        rows = [
+            ("Estado:", "ACTIVA Y VERIFICADA" if info.get("valid") else f"NO VÁLIDA ({info.get('reason')})"),
+            ("Oficina / Titular:", info.get("holder") or "-"),
+            ("Autor / Titular IP:", info.get("author") or "Jhonatan Alex"),
+            ("N.º Licencia:", info.get("license_id") or "-"),
+            ("ID de este Equipo:", info.get("local_hwid") or get_hardware_id()),
+            ("Equipo Autorizado:", "Cualquier equipo (*)" if info.get("hardware_id") == "*" else (info.get("hardware_id") or "-")),
+            ("Vigencia:", vig),
+        ]
+        card = tk.Frame(body, bg="#FFFFFF", highlightbackground="#CBD5E1", highlightthickness=1, padx=14, pady=12)
+        card.pack(fill=tk.X, pady=(0, 14))
+        for r_idx, (lbl_k, lbl_v) in enumerate(rows):
+            tk.Label(card, text=lbl_k, bg="#FFFFFF", fg="#475569", font=("Segoe UI", 9, "bold")).grid(row=r_idx, column=0, sticky="w", pady=3, padx=(0, 10))
+            tk.Label(card, text=lbl_v, bg="#FFFFFF", fg="#0F172A", font=("Segoe UI", 9), wraplength=350, justify="left").grid(row=r_idx, column=1, sticky="w", pady=3)
+
+        btns = tk.Frame(body, bg="#F8FAFC")
+        btns.pack(fill=tk.X)
+
+        def _renew():
+            new_lic = show_license_activation_dialog(dlg, initial_info=info, allow_continue_only=True)
+            if new_lic and new_lic.get("valid"):
+                self.license_info = new_lic
+                holder = (new_lic.get("holder") or "Licenciada").strip()
+                if len(holder) > 22:
+                    holder = holder[:20].rstrip() + "…"
+                if hasattr(self, "license_btn"):
+                    self.license_btn.config(text=f"🔑 {holder}", bg="#065F46")
+                dlg.destroy()
+
+        ttk.Button(btns, text="🔄 Cambiar / Renovar Licencia", command=_renew).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Button(btns, text="📜 Ver EULA", command=lambda: show_eula_dialog(dlg)).pack(side=tk.LEFT)
+        ttk.Button(btns, text="Cerrar", command=dlg.destroy).pack(side=tk.RIGHT)
+
+    # =========================================================================
     # GESTIÓN DE SESIÓN: CARPETA DE DATOS Y NUEVO EXAMEN (LIMPIAR TODO)
     # =========================================================================
     def open_data_folder_action(self):
@@ -3910,8 +4210,24 @@ if __name__ == "__main__":
         version_str=APP_VERSION,
         logo_path=get_resource_path("unsaac_logo.png"),
     )
-    splash.set_progress(10, "Iniciando entorno de aplicación...")
-    app = OMRApp(root, splash=splash)
+    splash.set_progress(10, "Verificando licencia del sistema...")
+    active_lic = load_active_license()
+    if not active_lic.get("valid"):
+        splash.close()
+        splash = None
+        activated = show_license_activation_dialog(root, initial_info=active_lic, allow_continue_only=False)
+        if not activated or not activated.get("valid"):
+            try:
+                root.destroy()
+            except Exception:
+                pass
+            sys.exit(0)
+        active_lic = activated
+
+    app = OMRApp(root, splash=splash, license_info=active_lic)
     center_window(root, 1180, 720, parent=None)
-    root.after(240, lambda: (splash.close(), root.deiconify(), root.lift()))
+    if splash is not None:
+        root.after(240, lambda: (splash.close(), root.deiconify(), root.lift()))
+    else:
+        root.after(60, lambda: (root.deiconify(), root.lift()))
     root.mainloop()

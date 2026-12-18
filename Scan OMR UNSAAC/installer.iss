@@ -30,6 +30,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
+LicenseFile=EULA_Licencia.txt
 CloseApplications=yes
 RestartApplications=no
 DisableProgramGroupPage=yes

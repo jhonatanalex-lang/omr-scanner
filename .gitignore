@@ -19,3 +19,6 @@ RPTA/
 Scan OMR UNSAAC/build/
 Scan OMR UNSAAC/dist/*
 !Scan OMR UNSAAC/dist/.gitkeep
+*.lic
+*private*.pem
+.lic_clock.dat

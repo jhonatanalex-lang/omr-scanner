@@ -1,0 +1,41 @@
+========================================================================
+ACUERDO DE LICENCIA DE USO DE SOFTWARE (EULA) — SCAN OMR UNSAAC
+========================================================================
+
+1. PROPIEDAD INTELECTUAL Y AUTORÍA
+El sistema informático "Scan OMR UNSAAC" (incluyendo su código fuente,
+motor de visión por computadora OMR, interfaz gráfica, algoritmos de
+micro-centrado, auditoría visual, plantillas e instaladores) es obra
+original protegida por las leyes de Derechos de Autor y Propiedad
+Intelectual aplicables. Todos los derechos patrimoniales y morales
+pertenecen exclusivamente a su autor (Jhonatan Alex).
+
+2. CONCESIÓN DE LICENCIA
+Se otorga al licenciatario (oficina, comisión o sede autorizada) una
+licencia de uso no exclusiva, intransferible y limitada al equipo o sede
+especificados en la clave de licencia digital emitida por el autor.
+
+3. RESTRICCIONES DE USO
+Queda estrictamente prohibido sin autorización previa y por escrito del autor:
+  a) Copiar, reproducir, distribuir, ceder, alquilar o sublicenciar el
+     programa o los archivos de instalación a terceros u otras oficinas.
+  b) Compartir, transferir o adulterar claves de licencia (.lic / OMRLIC1).
+  c) Descompilar, desensamblar, aplicar ingeniería inversa o intentar
+     extraer el código fuente o las llaves de verificación del software.
+  d) Alterar el reloj del sistema o los archivos de control para eludir
+     las condiciones o la vigencia de la licencia otorgada.
+
+4. ACTUALIZACIONES Y VIGENCIA
+Las licencias temporales caducan automáticamente en la fecha acordada.
+Las actualizaciones publicadas por el autor conservan sujeta la aplicación
+al presente acuerdo y a la validez de la licencia instalada en el equipo.
+
+5. RESPONSABILIDAD OPERATIVA
+El software actúa como herramienta de apoyo técnico para calificación OMR.
+Es responsabilidad de la comisión u oficina operadora verificar sus
+claves oficiales, padrones, vacantes y revisar las incidencias/dobles
+marcas mediante el Auditor Visual antes de emitir resultados oficiales.
+
+Al instalar o activar Scan OMR UNSAAC, usted acepta los términos del
+presente Acuerdo de Licencia de Uso.
+========================================================================
