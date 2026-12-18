@@ -2374,7 +2374,7 @@ class OMRBatchProcessor:
             - alleys * 2.5
         )
 
-    def auto_orient_page(self, img_bgr):
+    def auto_orient_page(self, img_bgr, expected_kind="auto"):
         """
         Detecta y corrige la orientación de una página escaneada en los 4 ángulos (0°, 90°, 180°, 270°):
           - Hoja completa (A4 30/70): queda horizontal con Identificación a la izquierda y Respuestas a la derecha.
@@ -2392,34 +2392,48 @@ class OMRBatchProcessor:
         # Si la imagen viene en vertical (h > w), priorizar 90° y 270° al buscar hoja completa apaisada
         full_rotations = [rotations[1], rotations[3], rotations[0], rotations[2]] if h > w else rotations
 
-        # 1. Probar si es una ficha completa (A4 297x210mm: relación cw/ch ~1.41, 30% ID + 70% Respuestas)
-        for deg, rot_fn in full_rotations:
-            cand = rot_fn(img_bgr)
-            ch, cw = cand.shape[:2]
-            aspect_wh = cw / max(ch, 1)
-            if 1.15 <= aspect_wh <= 1.75:
-                cut_x = int((95.0 / 297.0) * cw)
-                left_half = cand[:, :cut_x]
-                right_half = cand[:, cut_x:]
-                m_left = self.engine.find_fiducial_markers(left_half)
-                rec_left = getattr(self.engine, "last_markers_recovered", False)
-                m_right = self.engine.find_fiducial_markers(right_half)
-                rec_right = getattr(self.engine, "last_markers_recovered", False)
-                if len(m_left) == 4 and len(m_right) == 4 and not (rec_left and rec_right):
-                    lbw, lbh, _ = self._markers_bbox(m_left)
-                    rbw, rbh, _ = self._markers_bbox(m_right)
-                    rw = cw - cut_x
-                    if (
-                        lbw < lbh * 0.70
-                        and rbw >= rbh * 0.70
-                        and lbh >= ch * 0.60
-                        and rbh >= ch * 0.60
-                        and lbw >= cut_x * 0.50
-                        and rbw >= rw * 0.60
-                    ):
-                        if deg != 0:
-                            print(f"   [Auto-Orientación] Hoja completa reorientada automáticamente ({deg}°).")
-                        return cand, "full_sheet"
+        # 1. Probar si es una ficha completa (solo cuando no se especificó explícitamente ficha desglosada)
+        if expected_kind not in ("id", "answers"):
+            for deg, rot_fn in full_rotations:
+                cand = rot_fn(img_bgr)
+                ch, cw = cand.shape[:2]
+                aspect_wh = cw / max(ch, 1)
+                if 1.15 <= aspect_wh <= 1.75:
+                    cut_x = int((95.0 / 297.0) * cw)
+                    left_half = cand[:, :cut_x]
+                    right_half = cand[:, cut_x:]
+                    m_left = self.engine.find_fiducial_markers(left_half)
+                    rec_left = getattr(self.engine, "last_markers_recovered", False)
+                    m_right = self.engine.find_fiducial_markers(right_half)
+                    rec_right = getattr(self.engine, "last_markers_recovered", False)
+                    if len(m_left) == 4 and len(m_right) == 4 and not (rec_left and rec_right):
+                        lbw, lbh, _ = self._markers_bbox(m_left)
+                        rbw, rbh, _ = self._markers_bbox(m_right)
+                        rw = cw - cut_x
+                        if (
+                            lbw < lbh * 0.70
+                            and rbw >= rbh * 0.70
+                            and lbh >= ch * 0.60
+                            and rbh >= ch * 0.60
+                            and lbw >= cut_x * 0.50
+                            and rbw >= rw * 0.60
+                        ):
+                            ol = self.engine.order_points(np.array([(m[0], m[1]) for m in m_left], dtype="float32"))
+                            orr = self.engine.order_points(np.array([(m[0], m[1]) for m in m_right], dtype="float32"))
+                            skew_ok = (
+                                abs(ol[1][1] - ol[0][1]) <= ch * 0.15
+                                and abs(ol[2][1] - ol[3][1]) <= ch * 0.15
+                                and abs(orr[1][1] - orr[0][1]) <= ch * 0.15
+                                and abs(orr[2][1] - orr[3][1]) <= ch * 0.15
+                            )
+                            if not skew_ok:
+                                continue
+                            al_r_chk, _ = self.engine.align_quad(right_half, [(m[0], m[1]) for m in m_right], out_w=1500, out_h=1500)
+                            if self._score_answers_upright(al_r_chk) <= 0.0:
+                                continue
+                            if deg != 0:
+                                print(f"   [Auto-Orientación] Hoja completa reorientada automáticamente ({deg}°).")
+                            return cand, "full_sheet"
 
         # 2. Mitad individual desglosada (Identificación o Respuestas en 0°, 90°, 180° o 270°)
         base_markers = self.engine.find_fiducial_markers(img_bgr)
@@ -2650,7 +2664,7 @@ class OMRBatchProcessor:
         """Procesa una página ya rasterizada con tolerancia a errores por página."""
         registered = 0
         try:
-            img_bgr, sheet_type = self.auto_orient_page(raw_img)
+            img_bgr, sheet_type = self.auto_orient_page(raw_img, expected_kind=kind)
             h, w = img_bgr.shape[:2]
 
             if sheet_type == "unknown":

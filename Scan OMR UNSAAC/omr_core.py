@@ -108,9 +108,14 @@ class OMREngine:
         if len(markers) != 3:
             return None
 
+        xs_all = [float(m[0]) for m in markers]
+        ys_all = [float(m[1]) for m in markers]
+        mid_x = (min(xs_all) + max(xs_all)) * 0.5
+        mid_y = (min(ys_all) + max(ys_all)) * 0.5
+
         quads = {}
         for cx, cy, _ in markers:
-            q_name = ("T" if cy < img_h * 0.5 else "B") + ("L" if cx < img_w * 0.5 else "R")
+            q_name = ("T" if cy < mid_y else "B") + ("L" if cx < mid_x else "R")
             if q_name in quads:
                 return None  # Dos marcadores en el mismo cuadrante -> ambiguo
             quads[q_name] = np.array([float(cx), float(cy)])
@@ -120,8 +125,8 @@ class OMREngine:
 
         xs = [p[0] for p in quads.values()]
         ys = [p[1] for p in quads.values()]
-        # Validar que los 3 marcadores realmente abarquen la hoja y no sean ruido agrupado
-        if (max(xs) - min(xs)) < img_w * 0.50 or (max(ys) - min(ys)) < img_h * 0.50:
+        # Validar que los 3 marcadores realmente abarquen una tarjeta/hoja válida (incluye mitad ID 95mm en hoja A4/A5)
+        if (max(xs) - min(xs)) < img_w * 0.25 or (max(ys) - min(ys)) < img_h * 0.45:
             return None
 
         missing = ({"TL", "TR", "BR", "BL"} - set(quads.keys())).pop()
@@ -177,11 +182,20 @@ class OMREngine:
             x, y, w, h = cv2.boundingRect(c)
             aspect_ratio = float(w) / h
             
-            # Debe ser estrictamente cuadrado
+            # Debe ser estrictamente cuadrado, convexo y realmente relleno en negro sólido
             if 0.8 <= aspect_ratio <= 1.2:
                 hull = cv2.convexHull(c)
                 hull_area = cv2.contourArea(hull)
-                if hull_area > 0 and (area / hull_area) > 0.85: # Cuadrado sólido relleno
+                if hull_area > 0 and (area / hull_area) > 0.85:
+                    # Verificar relleno sólido en el núcleo interior respecto al papel local (descarta casillas huecas de DNI incluso con sombra)
+                    pad = max(6, min(w, h) // 4)
+                    patch_bg = gray[max(0, y - pad):min(img_h, y + h + pad), max(0, x - pad):min(img_w, x + w + pad)]
+                    inner = gray[y + h // 4:y + (3 * h) // 4, x + w // 4:x + (3 * w) // 4]
+                    if patch_bg.size == 0 or inner.size == 0:
+                        continue
+                    local_paper = float(np.percentile(patch_bg, 85))
+                    if local_paper <= 20.0 or float(np.median(inner)) >= local_paper * 0.68:
+                        continue
                     M = cv2.moments(c)
                     if M["m00"] != 0:
                         cX = int(M["m10"] / M["m00"])
@@ -198,16 +212,38 @@ class OMREngine:
         if len(markers) < 4:
             return markers
             
-        # Si hay más candidatos por casillas cuadradas, seleccionar los 4 más cercanos a las 4 esquinas extremas
-        pts = np.array([(m[0], m[1]) for m in markers])
-        
-        tl = pts[np.argmin(pts[:, 0] + pts[:, 1])]
-        br = pts[np.argmax(pts[:, 0] + pts[:, 1])]
-        tr = pts[np.argmax(pts[:, 0] - pts[:, 1])]
-        bl = pts[np.argmin(pts[:, 0] - pts[:, 1])]
-        
-        selected = [tuple(tl), tuple(tr), tuple(br), tuple(bl)]
-        return [(p[0], p[1], 1000) for p in selected]
+        # Asignar candidatos por cuadrante relativo a su caja envolvente para garantizar 4 esquinas distintas
+        xs_m = [m[0] for m in markers]
+        ys_m = [m[1] for m in markers]
+        mid_x = (min(xs_m) + max(xs_m)) * 0.5
+        mid_y = (min(ys_m) + max(ys_m)) * 0.5
+
+        by_quad = {"TL": [], "TR": [], "BR": [], "BL": []}
+        for m in markers:
+            qn = ("T" if m[1] < mid_y else "B") + ("L" if m[0] < mid_x else "R")
+            by_quad[qn].append(m)
+
+        quad_picks = {}
+        if by_quad["TL"]:
+            quad_picks["TL"] = min(by_quad["TL"], key=lambda p: p[0] + p[1])
+        if by_quad["TR"]:
+            quad_picks["TR"] = max(by_quad["TR"], key=lambda p: p[0] - p[1])
+        if by_quad["BR"]:
+            quad_picks["BR"] = max(by_quad["BR"], key=lambda p: p[0] + p[1])
+        if by_quad["BL"]:
+            quad_picks["BL"] = min(by_quad["BL"], key=lambda p: p[0] - p[1])
+
+        if len(quad_picks) == 4:
+            ordered = [quad_picks["TL"], quad_picks["TR"], quad_picks["BR"], quad_picks["BL"]]
+            return [(p[0], p[1], 1000) for p in ordered]
+
+        if len(quad_picks) == 3:
+            recovered = self._recover_fourth_marker(list(quad_picks.values()), img_w, img_h)
+            if recovered is not None:
+                self.last_markers_recovered = True
+                return recovered
+
+        return [(p[0], p[1], p[2]) for p in quad_picks.values()]
 
     def align_quad(self, image, four_points, out_w=None, out_h=None):
         """
