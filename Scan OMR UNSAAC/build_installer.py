@@ -90,6 +90,7 @@ def build_pyinstaller_bundle():
         "unsaac_logo.png",
         "unsaac_schools.json",
         "template_coords.json",
+        "template_500001.json",
         "omr_sheet_master.pdf",
         "EULA_Licencia.txt",
     ]

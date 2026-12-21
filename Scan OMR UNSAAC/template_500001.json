@@ -1,0 +1,3791 @@
+{
+  "format": "A4_landscape_500001_unsaac",
+  "align_inset_px": {
+    "x": 20,
+    "y": 15
+  },
+  "color_dropout": "red",
+  "sections": {
+    "identification": {
+      "num_digits": 8,
+      "litho_bits": [
+        {
+          "row": 0,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.76727
+        },
+        {
+          "row": 0,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.76727
+        },
+        {
+          "row": 1,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.74499
+        },
+        {
+          "row": 1,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.74499
+        },
+        {
+          "row": 2,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.72272
+        },
+        {
+          "row": 2,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.72272
+        },
+        {
+          "row": 3,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.70045
+        },
+        {
+          "row": 3,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.70045
+        },
+        {
+          "row": 4,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.67818
+        },
+        {
+          "row": 4,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.67818
+        },
+        {
+          "row": 5,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.6559
+        },
+        {
+          "row": 5,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.6559
+        },
+        {
+          "row": 6,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.63363
+        },
+        {
+          "row": 6,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.63363
+        },
+        {
+          "row": 7,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.61136
+        },
+        {
+          "row": 7,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.61136
+        },
+        {
+          "row": 8,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.58909
+        },
+        {
+          "row": 8,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.58909
+        },
+        {
+          "row": 9,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.56681
+        },
+        {
+          "row": 9,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.56681
+        },
+        {
+          "row": 10,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.54454
+        },
+        {
+          "row": 10,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.54454
+        },
+        {
+          "row": 11,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.52227
+        },
+        {
+          "row": 11,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.52227
+        },
+        {
+          "row": 12,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.49999
+        },
+        {
+          "row": 12,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.49999
+        },
+        {
+          "row": 13,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.47772
+        },
+        {
+          "row": 13,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.47772
+        },
+        {
+          "row": 14,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.45545
+        },
+        {
+          "row": 14,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.45545
+        },
+        {
+          "row": 15,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.43318
+        },
+        {
+          "row": 15,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.43318
+        },
+        {
+          "row": 16,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.4109
+        },
+        {
+          "row": 16,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.4109
+        },
+        {
+          "row": 17,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.38863
+        },
+        {
+          "row": 17,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.38863
+        },
+        {
+          "row": 18,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.36636
+        },
+        {
+          "row": 18,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.36636
+        },
+        {
+          "row": 19,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.34409
+        },
+        {
+          "row": 19,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.34409
+        },
+        {
+          "row": 20,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.32181
+        },
+        {
+          "row": 20,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.32181
+        },
+        {
+          "row": 21,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.29954
+        },
+        {
+          "row": 21,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.29954
+        },
+        {
+          "row": 22,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.27727
+        },
+        {
+          "row": 22,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.27727
+        },
+        {
+          "row": 23,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.255
+        },
+        {
+          "row": 23,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.255
+        },
+        {
+          "row": 24,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.23272
+        },
+        {
+          "row": 24,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.23272
+        },
+        {
+          "row": 25,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.21045
+        },
+        {
+          "row": 25,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.21045
+        },
+        {
+          "row": 26,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.18818
+        },
+        {
+          "row": 26,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.18818
+        },
+        {
+          "row": 27,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.1659
+        },
+        {
+          "row": 27,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.1659
+        },
+        {
+          "row": 28,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.14363
+        },
+        {
+          "row": 28,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.14363
+        },
+        {
+          "row": 29,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.12136
+        },
+        {
+          "row": 29,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.12136
+        },
+        {
+          "row": 30,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.09909
+        },
+        {
+          "row": 30,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.09909
+        },
+        {
+          "row": 31,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.07681
+        },
+        {
+          "row": 31,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.07681
+        },
+        {
+          "row": 32,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.05454
+        },
+        {
+          "row": 32,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.05454
+        },
+        {
+          "row": 33,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.03227
+        },
+        {
+          "row": 33,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.03227
+        },
+        {
+          "row": 34,
+          "col": "inner",
+          "norm_x": 0.92875,
+          "norm_y": 0.01
+        },
+        {
+          "row": 34,
+          "col": "outer",
+          "norm_x": 0.97375,
+          "norm_y": 0.01
+        }
+      ],
+      "bubbles": [
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.52693,
+          "digit_index": 0,
+          "value": 0
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.50457,
+          "digit_index": 0,
+          "value": 1
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.4822,
+          "digit_index": 0,
+          "value": 2
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.45983,
+          "digit_index": 0,
+          "value": 3
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.43747,
+          "digit_index": 0,
+          "value": 4
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.4151,
+          "digit_index": 0,
+          "value": 5
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.39273,
+          "digit_index": 0,
+          "value": 6
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.37037,
+          "digit_index": 0,
+          "value": 7
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.348,
+          "digit_index": 0,
+          "value": 8
+        },
+        {
+          "norm_x": 0.15563,
+          "norm_y": 0.32563,
+          "digit_index": 0,
+          "value": 9
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.52693,
+          "digit_index": 1,
+          "value": 0
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.50457,
+          "digit_index": 1,
+          "value": 1
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.4822,
+          "digit_index": 1,
+          "value": 2
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.45983,
+          "digit_index": 1,
+          "value": 3
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.43747,
+          "digit_index": 1,
+          "value": 4
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.4151,
+          "digit_index": 1,
+          "value": 5
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.39273,
+          "digit_index": 1,
+          "value": 6
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.37037,
+          "digit_index": 1,
+          "value": 7
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.348,
+          "digit_index": 1,
+          "value": 8
+        },
+        {
+          "norm_x": 0.24146,
+          "norm_y": 0.32563,
+          "digit_index": 1,
+          "value": 9
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.52693,
+          "digit_index": 2,
+          "value": 0
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.50457,
+          "digit_index": 2,
+          "value": 1
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.4822,
+          "digit_index": 2,
+          "value": 2
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.45983,
+          "digit_index": 2,
+          "value": 3
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.43747,
+          "digit_index": 2,
+          "value": 4
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.4151,
+          "digit_index": 2,
+          "value": 5
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.39273,
+          "digit_index": 2,
+          "value": 6
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.37037,
+          "digit_index": 2,
+          "value": 7
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.348,
+          "digit_index": 2,
+          "value": 8
+        },
+        {
+          "norm_x": 0.3273,
+          "norm_y": 0.32563,
+          "digit_index": 2,
+          "value": 9
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.52693,
+          "digit_index": 3,
+          "value": 0
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.50457,
+          "digit_index": 3,
+          "value": 1
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.4822,
+          "digit_index": 3,
+          "value": 2
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.45983,
+          "digit_index": 3,
+          "value": 3
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.43747,
+          "digit_index": 3,
+          "value": 4
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.4151,
+          "digit_index": 3,
+          "value": 5
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.39273,
+          "digit_index": 3,
+          "value": 6
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.37037,
+          "digit_index": 3,
+          "value": 7
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.348,
+          "digit_index": 3,
+          "value": 8
+        },
+        {
+          "norm_x": 0.41314,
+          "norm_y": 0.32563,
+          "digit_index": 3,
+          "value": 9
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.52693,
+          "digit_index": 4,
+          "value": 0
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.50457,
+          "digit_index": 4,
+          "value": 1
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.4822,
+          "digit_index": 4,
+          "value": 2
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.45983,
+          "digit_index": 4,
+          "value": 3
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.43747,
+          "digit_index": 4,
+          "value": 4
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.4151,
+          "digit_index": 4,
+          "value": 5
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.39273,
+          "digit_index": 4,
+          "value": 6
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.37037,
+          "digit_index": 4,
+          "value": 7
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.348,
+          "digit_index": 4,
+          "value": 8
+        },
+        {
+          "norm_x": 0.49898,
+          "norm_y": 0.32563,
+          "digit_index": 4,
+          "value": 9
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.52693,
+          "digit_index": 5,
+          "value": 0
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.50457,
+          "digit_index": 5,
+          "value": 1
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.4822,
+          "digit_index": 5,
+          "value": 2
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.45983,
+          "digit_index": 5,
+          "value": 3
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.43747,
+          "digit_index": 5,
+          "value": 4
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.4151,
+          "digit_index": 5,
+          "value": 5
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.39273,
+          "digit_index": 5,
+          "value": 6
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.37037,
+          "digit_index": 5,
+          "value": 7
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.348,
+          "digit_index": 5,
+          "value": 8
+        },
+        {
+          "norm_x": 0.58481,
+          "norm_y": 0.32563,
+          "digit_index": 5,
+          "value": 9
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.52693,
+          "digit_index": 6,
+          "value": 0
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.50457,
+          "digit_index": 6,
+          "value": 1
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.4822,
+          "digit_index": 6,
+          "value": 2
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.45983,
+          "digit_index": 6,
+          "value": 3
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.43747,
+          "digit_index": 6,
+          "value": 4
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.4151,
+          "digit_index": 6,
+          "value": 5
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.39273,
+          "digit_index": 6,
+          "value": 6
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.37037,
+          "digit_index": 6,
+          "value": 7
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.348,
+          "digit_index": 6,
+          "value": 8
+        },
+        {
+          "norm_x": 0.67065,
+          "norm_y": 0.32563,
+          "digit_index": 6,
+          "value": 9
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.52693,
+          "digit_index": 7,
+          "value": 0
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.50457,
+          "digit_index": 7,
+          "value": 1
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.4822,
+          "digit_index": 7,
+          "value": 2
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.45983,
+          "digit_index": 7,
+          "value": 3
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.43747,
+          "digit_index": 7,
+          "value": 4
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.4151,
+          "digit_index": 7,
+          "value": 5
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.39273,
+          "digit_index": 7,
+          "value": 6
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.37037,
+          "digit_index": 7,
+          "value": 7
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.348,
+          "digit_index": 7,
+          "value": 8
+        },
+        {
+          "norm_x": 0.75649,
+          "norm_y": 0.32563,
+          "digit_index": 7,
+          "value": 9
+        }
+      ]
+    },
+    "answers": {
+      "total_questions": 80,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "theme_options": [
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U"
+      ],
+      "theme_bubbles": [
+        {
+          "theme": "P",
+          "norm_x": 0.81467,
+          "norm_y": 0.81447
+        },
+        {
+          "theme": "Q",
+          "norm_x": 0.83863,
+          "norm_y": 0.81447
+        },
+        {
+          "theme": "R",
+          "norm_x": 0.8626,
+          "norm_y": 0.81447
+        },
+        {
+          "theme": "S",
+          "norm_x": 0.88657,
+          "norm_y": 0.81447
+        },
+        {
+          "theme": "T",
+          "norm_x": 0.91053,
+          "norm_y": 0.81447
+        },
+        {
+          "theme": "U",
+          "norm_x": 0.9345,
+          "norm_y": 0.81447
+        }
+      ],
+      "litho_bits": [
+        {
+          "row": 0,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.76727
+        },
+        {
+          "row": 0,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.76727
+        },
+        {
+          "row": 1,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.74499
+        },
+        {
+          "row": 1,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.74499
+        },
+        {
+          "row": 2,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.72272
+        },
+        {
+          "row": 2,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.72272
+        },
+        {
+          "row": 3,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.70045
+        },
+        {
+          "row": 3,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.70045
+        },
+        {
+          "row": 4,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.67818
+        },
+        {
+          "row": 4,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.67818
+        },
+        {
+          "row": 5,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.6559
+        },
+        {
+          "row": 5,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.6559
+        },
+        {
+          "row": 6,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.63363
+        },
+        {
+          "row": 6,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.63363
+        },
+        {
+          "row": 7,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.61136
+        },
+        {
+          "row": 7,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.61136
+        },
+        {
+          "row": 8,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.58909
+        },
+        {
+          "row": 8,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.58909
+        },
+        {
+          "row": 9,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.56681
+        },
+        {
+          "row": 9,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.56681
+        },
+        {
+          "row": 10,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.54454
+        },
+        {
+          "row": 10,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.54454
+        },
+        {
+          "row": 11,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.52227
+        },
+        {
+          "row": 11,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.52227
+        },
+        {
+          "row": 12,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.49999
+        },
+        {
+          "row": 12,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.49999
+        },
+        {
+          "row": 13,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.47772
+        },
+        {
+          "row": 13,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.47772
+        },
+        {
+          "row": 14,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.45545
+        },
+        {
+          "row": 14,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.45545
+        },
+        {
+          "row": 15,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.43318
+        },
+        {
+          "row": 15,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.43318
+        },
+        {
+          "row": 16,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.4109
+        },
+        {
+          "row": 16,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.4109
+        },
+        {
+          "row": 17,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.38863
+        },
+        {
+          "row": 17,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.38863
+        },
+        {
+          "row": 18,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.36636
+        },
+        {
+          "row": 18,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.36636
+        },
+        {
+          "row": 19,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.34409
+        },
+        {
+          "row": 19,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.34409
+        },
+        {
+          "row": 20,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.32181
+        },
+        {
+          "row": 20,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.32181
+        },
+        {
+          "row": 21,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.29954
+        },
+        {
+          "row": 21,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.29954
+        },
+        {
+          "row": 22,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.27727
+        },
+        {
+          "row": 22,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.27727
+        },
+        {
+          "row": 23,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.255
+        },
+        {
+          "row": 23,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.255
+        },
+        {
+          "row": 24,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.23272
+        },
+        {
+          "row": 24,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.23272
+        },
+        {
+          "row": 25,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.21045
+        },
+        {
+          "row": 25,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.21045
+        },
+        {
+          "row": 26,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.18818
+        },
+        {
+          "row": 26,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.18818
+        },
+        {
+          "row": 27,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.1659
+        },
+        {
+          "row": 27,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.1659
+        },
+        {
+          "row": 28,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.14363
+        },
+        {
+          "row": 28,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.14363
+        },
+        {
+          "row": 29,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.12136
+        },
+        {
+          "row": 29,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.12136
+        },
+        {
+          "row": 30,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.09909
+        },
+        {
+          "row": 30,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.09909
+        },
+        {
+          "row": 31,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.07681
+        },
+        {
+          "row": 31,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.07681
+        },
+        {
+          "row": 32,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.05454
+        },
+        {
+          "row": 32,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.05454
+        },
+        {
+          "row": 33,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.03227
+        },
+        {
+          "row": 33,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.03227
+        },
+        {
+          "row": 34,
+          "col": "inner",
+          "norm_x": 0.03667,
+          "norm_y": 0.01
+        },
+        {
+          "row": 34,
+          "col": "outer",
+          "norm_x": 0.01333,
+          "norm_y": 0.01
+        }
+      ],
+      "bubbles": [
+        {
+          "question": 1,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 1,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 1,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 1,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 1,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 2,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 2,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 2,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 2,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 2,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 3,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 3,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 3,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 3,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 3,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 4,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 4,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 4,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 4,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 4,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 5,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 5,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 5,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 5,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 5,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 6,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 6,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 6,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 6,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 6,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 7,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 7,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 7,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 7,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 7,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 8,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 8,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 8,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 8,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 8,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 9,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 9,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 9,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 9,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 9,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 10,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 10,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 10,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 10,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 10,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 11,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 11,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 11,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 11,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 11,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 12,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 12,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 12,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 12,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 12,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 13,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 13,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 13,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 13,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 13,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 14,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 14,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 14,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 14,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 14,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 15,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 15,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 15,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 15,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 15,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 16,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 16,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 16,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 16,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 16,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 17,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 17,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 17,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 17,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 17,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 18,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 18,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 18,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 18,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 18,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 19,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 19,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 19,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 19,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 19,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 20,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 20,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 20,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 20,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 20,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 21,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 21,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 21,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 21,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 21,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 22,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 22,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 22,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 22,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 22,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 23,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 23,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 23,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 23,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 23,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 24,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 24,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 24,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 24,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 24,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 25,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 25,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 25,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 25,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 25,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 26,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 26,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 26,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 26,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 26,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 27,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 27,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 27,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 27,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 27,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 28,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 28,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 28,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 28,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 28,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 29,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 29,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 29,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 29,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 29,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 30,
+          "option": "A",
+          "norm_x": 0.15787,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 30,
+          "option": "B",
+          "norm_x": 0.18217,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 30,
+          "option": "C",
+          "norm_x": 0.20647,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 30,
+          "option": "D",
+          "norm_x": 0.23077,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 30,
+          "option": "E",
+          "norm_x": 0.25507,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 31,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 31,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 31,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 31,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 31,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 32,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 32,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 32,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 32,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 32,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 33,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 33,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 33,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 33,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 33,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 34,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 34,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 34,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 34,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 34,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 35,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 35,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 35,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 35,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 35,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 36,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 36,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 36,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 36,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 36,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 37,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 37,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 37,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 37,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 37,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 38,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 38,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 38,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 38,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 38,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 39,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 39,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 39,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 39,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 39,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 40,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 40,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 40,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 40,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 40,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 41,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 41,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 41,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 41,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 41,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 42,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 42,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 42,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 42,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 42,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 43,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 43,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 43,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 43,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 43,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 44,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 44,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 44,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 44,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 44,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 45,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 45,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 45,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 45,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 45,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 46,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 46,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 46,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 46,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 46,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 47,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 47,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 47,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 47,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 47,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 48,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 48,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 48,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 48,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 48,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 49,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 49,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 49,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 49,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 49,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 50,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 50,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 50,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 50,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 50,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 51,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 51,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 51,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 51,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 51,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.32387
+        },
+        {
+          "question": 52,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 52,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 52,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 52,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 52,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.30157
+        },
+        {
+          "question": 53,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 53,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 53,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 53,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 53,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.27927
+        },
+        {
+          "question": 54,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 54,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 54,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 54,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 54,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.25697
+        },
+        {
+          "question": 55,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 55,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 55,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 55,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 55,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.23467
+        },
+        {
+          "question": 56,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 56,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 56,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 56,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 56,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.21237
+        },
+        {
+          "question": 57,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 57,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 57,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 57,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 57,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.19007
+        },
+        {
+          "question": 58,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 58,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 58,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 58,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 58,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.16777
+        },
+        {
+          "question": 59,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 59,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 59,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 59,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 59,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.14547
+        },
+        {
+          "question": 60,
+          "option": "A",
+          "norm_x": 0.37627,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 60,
+          "option": "B",
+          "norm_x": 0.40057,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 60,
+          "option": "C",
+          "norm_x": 0.42487,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 60,
+          "option": "D",
+          "norm_x": 0.44917,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 60,
+          "option": "E",
+          "norm_x": 0.47347,
+          "norm_y": 0.12317
+        },
+        {
+          "question": 61,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 61,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 61,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 61,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 61,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.76987
+        },
+        {
+          "question": 62,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 62,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 62,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 62,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 62,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.74757
+        },
+        {
+          "question": 63,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 63,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 63,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 63,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 63,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.72527
+        },
+        {
+          "question": 64,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 64,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 64,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 64,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 64,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.70297
+        },
+        {
+          "question": 65,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 65,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 65,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 65,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 65,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.68067
+        },
+        {
+          "question": 66,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 66,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 66,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 66,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 66,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.65837
+        },
+        {
+          "question": 67,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 67,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 67,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 67,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 67,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.63607
+        },
+        {
+          "question": 68,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 68,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 68,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 68,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 68,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.61377
+        },
+        {
+          "question": 69,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 69,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 69,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 69,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 69,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.59147
+        },
+        {
+          "question": 70,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 70,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 70,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 70,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 70,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.56917
+        },
+        {
+          "question": 71,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 71,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 71,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 71,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 71,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.54687
+        },
+        {
+          "question": 72,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 72,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 72,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 72,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 72,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.52457
+        },
+        {
+          "question": 73,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 73,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 73,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 73,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 73,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.50227
+        },
+        {
+          "question": 74,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 74,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 74,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 74,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 74,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.47997
+        },
+        {
+          "question": 75,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 75,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 75,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 75,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 75,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.45767
+        },
+        {
+          "question": 76,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 76,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 76,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 76,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 76,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.43537
+        },
+        {
+          "question": 77,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 77,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 77,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 77,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 77,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.41307
+        },
+        {
+          "question": 78,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 78,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 78,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 78,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 78,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.39077
+        },
+        {
+          "question": 79,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 79,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 79,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 79,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 79,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.36847
+        },
+        {
+          "question": 80,
+          "option": "A",
+          "norm_x": 0.5952,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 80,
+          "option": "B",
+          "norm_x": 0.6195,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 80,
+          "option": "C",
+          "norm_x": 0.6438,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 80,
+          "option": "D",
+          "norm_x": 0.6681,
+          "norm_y": 0.34617
+        },
+        {
+          "question": 80,
+          "option": "E",
+          "norm_x": 0.6924,
+          "norm_y": 0.34617
+        }
+      ]
+    }
+  }
+}

@@ -97,7 +97,7 @@ class OMRBatchProcessor:
                 scan_timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        for col_def in ["sync_id INTEGER", "aligned_image_path TEXT DEFAULT ''", "source_file TEXT DEFAULT ''", "source_page INTEGER DEFAULT 0"]:
+        for col_def in ["sync_id INTEGER", "aligned_image_path TEXT DEFAULT ''", "source_file TEXT DEFAULT ''", "source_page INTEGER DEFAULT 0", "sheet_format TEXT DEFAULT 'standard'"]:
             try:
                 cur.execute(f"ALTER TABLE identification_sheets ADD COLUMN {col_def}")
             except sqlite3.OperationalError:
@@ -113,10 +113,11 @@ class OMRBatchProcessor:
                 sync_id INTEGER,
                 source_file TEXT DEFAULT '',
                 source_page INTEGER DEFAULT 0,
+                sheet_format TEXT DEFAULT 'standard',
                 scan_timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        for col_def in ["aligned_image_path TEXT", "sync_id INTEGER", "source_file TEXT DEFAULT ''", "source_page INTEGER DEFAULT 0"]:
+        for col_def in ["aligned_image_path TEXT", "sync_id INTEGER", "source_file TEXT DEFAULT ''", "source_page INTEGER DEFAULT 0", "sheet_format TEXT DEFAULT 'standard'"]:
             try:
                 cur.execute(f"ALTER TABLE answer_sheets ADD COLUMN {col_def}")
             except sqlite3.OperationalError:
@@ -712,6 +713,7 @@ class OMRBatchProcessor:
             h, w = img_bgr.shape[:2]
 
             aligned_r = None
+            key_fmt = "standard"
             if sheet_type == "single_half":
                 markers = self.engine.find_fiducial_markers(img_bgr)
                 if len(markers) == 4:
@@ -724,12 +726,19 @@ class OMRBatchProcessor:
                 if len(m_right) == 4:
                     pts_r = [(m[0], m[1]) for m in m_right]
                     aligned_r, _ = self.engine.align_quad(right_half, pts_r, out_w=1500, out_h=1500)
+            elif sheet_type == "full_sheet_500001":
+                cut_x = int(w * 0.382)
+                aligned_r, _ = self.engine.align_500001_half(img_bgr[:, cut_x:], is_id=False)
+                key_fmt = "500001"
+            elif sheet_type == "single_ans_500001":
+                aligned_r, _ = self.engine.align_500001_half(img_bgr, is_id=False)
+                key_fmt = "500001"
 
             if aligned_r is None:
-                warnings.append(f"Página {page_idx + 1}: No se detectaron los 4 marcadores en la sección de respuestas.")
+                warnings.append(f"Página {page_idx + 1}: No se detectaron marcadores/anclajes válidos en la sección de respuestas.")
                 continue
 
-            answers = self.engine.read_answers_section(aligned_r)
+            answers = self.engine.read_answers_section(aligned_r, sheet_format=key_fmt)
             theme = answers.get("_THEME_", "SIN_TEMA")
             if theme not in self.VALID_THEMES:
                 warnings.append(f"Página {page_idx + 1}: Tema inválido o no marcado ({theme}).")
@@ -778,6 +787,7 @@ class OMRBatchProcessor:
                 h, w = img_bgr.shape[:2]
 
                 aligned_r = None
+                key_fmt = "standard"
                 if sheet_type == "single_half":
                     markers = self.engine.find_fiducial_markers(img_bgr)
                     if len(markers) == 4:
@@ -790,12 +800,19 @@ class OMRBatchProcessor:
                     if len(m_right) == 4:
                         pts_r = [(m[0], m[1]) for m in m_right]
                         aligned_r, _ = self.engine.align_quad(right_half, pts_r, out_w=1500, out_h=1500)
+                elif sheet_type == "full_sheet_500001":
+                    cut_x = int(w * 0.382)
+                    aligned_r, _ = self.engine.align_500001_half(img_bgr[:, cut_x:], is_id=False)
+                    key_fmt = "500001"
+                elif sheet_type == "single_ans_500001":
+                    aligned_r, _ = self.engine.align_500001_half(img_bgr, is_id=False)
+                    key_fmt = "500001"
 
                 if aligned_r is None:
-                    warnings.append(f"Página {page_idx + 1}: No se detectaron los 4 marcadores en la sección de respuestas.")
+                    warnings.append(f"Página {page_idx + 1}: No se detectaron marcadores/anclajes válidos en la sección de respuestas.")
                     continue
 
-                raw_ans = self.engine.read_answers_section(aligned_r)
+                raw_ans = self.engine.read_answers_section(aligned_r, sheet_format=key_fmt)
                 detected_theme = raw_ans.get("_THEME_", "SIN_TEMA")
                 clean_ans = {}
                 blank_qs = []
@@ -1276,13 +1293,13 @@ class OMRBatchProcessor:
             for r in rows
         ]
 
-    def register_identification(self, sheet_code, student_id, sync_id=None, aligned_img_path=None, source_file="", source_page=0):
+    def register_identification(self, sheet_code, student_id, sync_id=None, aligned_img_path=None, source_file="", source_page=0, sheet_format="standard"):
         conn = sqlite3.connect(self.db_path)
         cur = conn.cursor()
         cur.execute("""
-            INSERT OR REPLACE INTO identification_sheets (sheet_code, student_id, aligned_image_path, sync_id, source_file, source_page)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (sheet_code, student_id, aligned_img_path or "", sync_id, source_file or "", int(source_page or 0)))
+            INSERT OR REPLACE INTO identification_sheets (sheet_code, student_id, aligned_image_path, sync_id, source_file, source_page, sheet_format)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (sheet_code, student_id, aligned_img_path or "", sync_id, source_file or "", int(source_page or 0), sheet_format or "standard"))
         conn.commit()
         conn.close()
 
@@ -1524,18 +1541,22 @@ class OMRBatchProcessor:
         """Obtiene los datos e imágenes alineadas de Identificación y Respuestas para el Auditor Visual."""
         conn = sqlite3.connect(self.db_path)
         cur = conn.cursor()
-        cur.execute("SELECT student_id, aligned_image_path FROM identification_sheets WHERE sheet_code = ?", (sheet_code,))
+        cur.execute("SELECT student_id, aligned_image_path, sheet_format FROM identification_sheets WHERE sheet_code = ?", (sheet_code,))
         id_row = cur.fetchone()
-        cur.execute("SELECT answers_json, aligned_image_path FROM answer_sheets WHERE sheet_code = ?", (sheet_code,))
+        cur.execute("SELECT answers_json, aligned_image_path, sheet_format FROM answer_sheets WHERE sheet_code = ?", (sheet_code,))
         ans_row = cur.fetchone()
         conn.close()
 
+        sheet_fmt = (ans_row[2] if ans_row and len(ans_row) > 2 and ans_row[2] else None) or (
+            id_row[2] if id_row and len(id_row) > 2 and id_row[2] else "standard"
+        )
         return {
             "sheet_code": sheet_code,
             "student_id": id_row[0] if id_row else "",
             "id_image_path": id_row[1] if id_row and len(id_row) > 1 else "",
             "answers_dict": json.loads(ans_row[0]) if ans_row and ans_row[0] else {},
             "ans_image_path": ans_row[1] if ans_row and len(ans_row) > 1 else "",
+            "sheet_format": sheet_fmt,
         }
 
     def apply_audit_correction(self, sheet_code, new_dni=None, new_theme=None, question_updates=None, reason="", operator="Operador"):
@@ -1624,13 +1645,13 @@ class OMRBatchProcessor:
             for r in rows
         ]
 
-    def register_answers(self, sheet_code, answers_dict, aligned_img_path=None, sync_id=None, source_file="", source_page=0):
+    def register_answers(self, sheet_code, answers_dict, aligned_img_path=None, sync_id=None, source_file="", source_page=0, sheet_format="standard"):
         conn = sqlite3.connect(self.db_path)
         cur = conn.cursor()
         cur.execute("""
-            INSERT OR REPLACE INTO answer_sheets (sheet_code, answers_json, aligned_image_path, sync_id, source_file, source_page)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (sheet_code, json.dumps(answers_dict), aligned_img_path, sync_id, source_file or "", int(source_page or 0)))
+            INSERT OR REPLACE INTO answer_sheets (sheet_code, answers_json, aligned_image_path, sync_id, source_file, source_page, sheet_format)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (sheet_code, json.dumps(answers_dict), aligned_img_path, sync_id, source_file or "", int(source_page or 0), sheet_format or "standard"))
         conn.commit()
         conn.close()
 
@@ -2482,6 +2503,36 @@ class OMRBatchProcessor:
                     print(f"   [Auto-Orientación] Ficha individual ({kind_lbl}) reorientada automáticamente ({best_deg}°).")
                 return best_cand, "single_half"
 
+        # 3. Detección Híbrida Automática: FORMATO OMR 500001 (Timing Tracks laterales + Tira Litográfica)
+        if getattr(self.engine, "template_500001", None) is not None:
+            # 3a. Hoja completa 500001 (A4 apaisada: Identificación izquierda + Respuestas derecha)
+            if expected_kind not in ("id", "answers"):
+                for deg, rot_fn in full_rotations:
+                    cand = rot_fn(img_bgr)
+                    ch, cw = cand.shape[:2]
+                    aspect_wh = cw / max(ch, 1)
+                    if 1.15 <= aspect_wh <= 1.75:
+                        cut_x = int(cw * 0.382)
+                        q_id = self.engine.detect_500001_half_quad(cand[:, :cut_x], is_id=True)
+                        if q_id is None:
+                            continue
+                        q_ans = self.engine.detect_500001_half_quad(cand[:, cut_x:], is_id=False)
+                        if q_ans is not None:
+                            if deg != 0:
+                                print(f"   [Auto-Orientación] Hoja completa Formato 500001 reorientada automáticamente ({deg}°).")
+                            return cand, "full_sheet_500001"
+
+            # 3b. Mitad individual desglosada Formato 500001 (Identificación o Respuestas en 0°/90°/180°/270°)
+            check_order = [False, True] if expected_kind == "answers" else [True, False]
+            for deg, rot_fn in rotations:
+                cand = rot_fn(img_bgr)
+                for is_id_chk in check_order:
+                    if self.engine.detect_500001_half_quad(cand, is_id=is_id_chk) is not None:
+                        kind_lbl = "Identificación" if is_id_chk else "Respuestas"
+                        if deg != 0:
+                            print(f"   [Auto-Orientación] Ficha individual Formato 500001 ({kind_lbl}) reorientada ({deg}°).")
+                        return cand, ("single_id_500001" if is_id_chk else "single_ans_500001")
+
         return img_bgr, "unknown"
 
     def _decode_barcode(self, img):
@@ -2591,6 +2642,81 @@ class OMRBatchProcessor:
             )
         return False
 
+    def _process_id_500001(self, img_region, page_num, section_label="Identificación (500001)", source_file=""):
+        """Alinea y registra una mitad de Identificación en Formato 500001 usando su tira litográfica gemela."""
+        aligned_l, _ = self.engine.align_500001_half(img_region, is_id=True)
+        if aligned_l is None:
+            with self._db_lock:
+                self.register_incident(
+                    page_num, section_label,
+                    "No se detectaron las barras de sincronización o anclajes del Formato 500001 (Identificación).",
+                    img_region,
+                )
+            return False
+
+        student_id = self.engine.read_identification_section(aligned_l, sheet_format="500001")
+        sync_id_left, code_id = self.engine.read_500001_litho_strip(aligned_l, section_name="identification")
+
+        if code_id and student_id:
+            os.makedirs("scanned_alignments", exist_ok=True)
+            safe_name = code_id.replace("/", "_").replace("\\", "_")
+            save_id_path = os.path.join("scanned_alignments", f"{safe_name}_id.jpg")
+            cv2.imwrite(save_id_path, aligned_l, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            with self._db_lock:
+                self.register_identification(
+                    code_id, student_id, sync_id=sync_id_left,
+                    aligned_img_path=save_id_path, source_file=source_file,
+                    source_page=page_num, sheet_format="500001",
+                )
+            print(f"   [Pág {page_num}] {section_label} registrada: {code_id} -> DNI: {student_id}")
+            return True
+
+        with self._db_lock:
+            self.register_incident(
+                page_num, section_label,
+                "No se pudo leer la tira litográfica o la matriz de DNI (Formato 500001).",
+                aligned_l,
+            )
+        return False
+
+    def _process_answers_500001(self, img_region, page_num, section_label="Respuestas (500001)", source_file=""):
+        """Alinea y registra una mitad de Respuestas en Formato 500001 (Q01..Q80 + tira litográfica)."""
+        aligned_r, _ = self.engine.align_500001_half(img_region, is_id=False)
+        if aligned_r is None:
+            with self._db_lock:
+                self.register_incident(
+                    page_num, section_label,
+                    "No se detectaron las barras de sincronización o anclajes del Formato 500001 (Respuestas).",
+                    img_region,
+                )
+            return False
+
+        answers = self.engine.read_answers_section(aligned_r, sheet_format="500001")
+        sync_id_right, code_ans = self.engine.read_500001_litho_strip(aligned_r, section_name="answers")
+
+        if code_ans and answers:
+            os.makedirs("scanned_alignments", exist_ok=True)
+            safe_name = code_ans.replace("/", "_").replace("\\", "_")
+            save_align_path = os.path.join("scanned_alignments", f"{safe_name}.jpg")
+            cv2.imwrite(save_align_path, aligned_r, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            with self._db_lock:
+                self.register_answers(
+                    code_ans, answers, aligned_img_path=save_align_path,
+                    sync_id=sync_id_right, source_file=source_file,
+                    source_page=page_num, sheet_format="500001",
+                )
+            theme = answers.get("_THEME_", "SIN_TEMA")
+            print(f"   [Pág {page_num}] {section_label} registradas: {code_ans} -> Tema: {theme}")
+            return True
+
+        with self._db_lock:
+            self.register_incident(
+                page_num, section_label,
+                "No se pudo leer la tira litográfica o las respuestas (Formato 500001).",
+                aligned_r,
+            )
+        return False
+
     def get_batch_match_summary(self):
         """
         Retorna el resumen en tiempo real de fichas escaneadas y su emparejamiento (Match):
@@ -2675,6 +2801,41 @@ class OMRBatchProcessor:
                         raw_img
                     )
                 print(f"   ⚠️ [Pág {page_num}] Incidencia registrada: No se detectaron marcadores fiduciarios.")
+            elif sheet_type == "single_id_500001":
+                if kind == "answers":
+                    with self._db_lock:
+                        self.register_incident(
+                            page_num, "Respuestas Individuales (500001)",
+                            f"Se esperaba ficha de Respuestas, pero la pág. {page_num} de {source_name} corresponde a Identificación Formato 500001.",
+                            img_bgr
+                        )
+                elif self._process_id_500001(img_bgr, page_num, "Identificación Individual (500001)", source_file=source_name):
+                    registered += 1
+            elif sheet_type == "single_ans_500001":
+                if kind == "id":
+                    with self._db_lock:
+                        self.register_incident(
+                            page_num, "Identificación Individual (500001)",
+                            f"Se esperaba ficha de Identificación, pero la pág. {page_num} de {source_name} corresponde a Respuestas Formato 500001.",
+                            img_bgr
+                        )
+                elif self._process_answers_500001(img_bgr, page_num, "Respuestas Individuales (500001)", source_file=source_name):
+                    registered += 1
+            elif sheet_type == "full_sheet_500001":
+                cut_x = int(w * 0.382)
+                left_half = img_bgr[:, :cut_x]
+                right_half = img_bgr[:, cut_x:]
+                if kind == "id":
+                    if self._process_id_500001(left_half, page_num, "Mitad Identificación (500001)", source_file=source_name):
+                        registered += 1
+                elif kind == "answers":
+                    if self._process_answers_500001(right_half, page_num, "Mitad Respuestas (500001)", source_file=source_name):
+                        registered += 1
+                else:
+                    ok_l = self._process_id_500001(left_half, page_num, "Mitad Identificación (500001)", source_file=source_name)
+                    ok_r = self._process_answers_500001(right_half, page_num, "Mitad Respuestas (500001)", source_file=source_name)
+                    if ok_l or ok_r:
+                        registered += 1
             elif sheet_type == "single_half":
                 markers = self.engine.find_fiducial_markers(img_bgr)
                 bw, bh, _ = self._markers_bbox(markers)

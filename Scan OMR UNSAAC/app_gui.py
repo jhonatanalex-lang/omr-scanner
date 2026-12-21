@@ -3648,7 +3648,8 @@ class OMRApp:
             else:
                 base_img = np.ones((1500, 1500, 3), dtype=np.uint8) * 255
 
-            audit_overlay = engine.generate_audit_overlay(base_img, st_answers, t_key)
+            sheet_fmt = data.get("sheet_format", "standard")
+            audit_overlay = engine.generate_audit_overlay(base_img, st_answers, t_key, sheet_format=sheet_fmt)
             os.makedirs("temp_preview", exist_ok=True)
             temp_overlay_path = os.path.join("temp_preview", f"audit_{sheet_code}.png")
             cv2.imwrite(temp_overlay_path, audit_overlay)

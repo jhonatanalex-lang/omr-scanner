@@ -8,6 +8,7 @@ Capacidades:
 """
 
 import cv2
+import hashlib
 import numpy as np
 import json
 import os
@@ -24,14 +25,29 @@ class OMREngine:
         with open(resolved_path, "r", encoding="utf-8") as f:
             self.template = json.load(f)
 
+        self.template_500001 = None
+        p5 = os.path.join(os.path.dirname(os.path.abspath(resolved_path)), "template_500001.json")
+        if not os.path.exists(p5):
+            p5 = get_resource_path("template_500001.json")
+        if os.path.exists(p5):
+            with open(p5, "r", encoding="utf-8") as f:
+                self.template_500001 = json.load(f)
+
+    def _get_template_for_format(self, sheet_format="standard"):
+        if sheet_format == "500001" and self.template_500001 is not None:
+            return self.template_500001
+        return self.template
+
     @staticmethod
-    def _normalize_for_omr(img):
+    def _normalize_for_omr(img, use_red_channel=False):
         """
         Normaliza desniveles de iluminación/sombras laterales mediante estimación suave
         del tono de papel blanco (escala de grises continua 0..255).
+        Si use_red_channel=True y la imagen es BGR a color, extrae el canal Rojo para
+        atenuar tinta salmón/naranja (*color dropout*) conservando el grafito 2B.
         """
         if len(img.shape) == 3:
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            gray = img[:, :, 2].copy() if use_red_channel else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         else:
             gray = img.copy()
 
@@ -265,6 +281,197 @@ class OMREngine:
         warped = cv2.warpPerspective(image, M, (w, h))
         return warped, M
 
+    # =========================================================================
+    # SOPORTE HÍBRIDO FORMATO OMR: 500001 (TIMING TRACKS + TIRA LITOGRÁFICA)
+    # =========================================================================
+    @staticmethod
+    def find_500001_timing_track(image, side="left"):
+        """
+        Localiza la columna de 45 barras negras de sincronización (*timing track*)
+        en el borde izquierdo (Identificación) o derecho (Respuestas) del Formato 500001.
+        """
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+        h, w = gray.shape[:2]
+        if side == "left":
+            x0, x1 = 0, int(w * 0.35)
+        else:
+            x0, x1 = int(w * 0.65), w
+
+        roi = gray[:, x0:x1]
+        if roi.size == 0:
+            return []
+        _, bw = cv2.threshold(roi, 155, 255, cv2.THRESH_BINARY_INV)
+        cnts, _ = cv2.findContours(bw, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        bars = []
+        for c in cnts:
+            x, y, bw_c, bh_c = cv2.boundingRect(c)
+            ar = cv2.contourArea(c)
+            if (
+                bw_c > bh_c * 1.35
+                and h * 0.003 <= bh_c <= h * 0.022
+                and bw_c <= w * 0.10
+                and ar > bw_c * bh_c * 0.55
+            ):
+                bars.append((x + x0 + bw_c / 2.0, y + bh_c / 2.0, bw_c, bh_c))
+
+        if len(bars) < 35:
+            return []
+
+        bars.sort(key=lambda b: b[0])
+        x_tol = max(14.0, w * 0.014)
+        best_cluster = []
+        for b_ref in bars:
+            cl = [b for b in bars if abs(b[0] - b_ref[0]) <= x_tol]
+            if len(cl) > len(best_cluster):
+                best_cluster = cl
+
+        best_cluster.sort(key=lambda b: b[1])
+        clean = []
+        for b in best_cluster:
+            if not clean or abs(b[1] - clean[-1][1]) > h * 0.010:
+                clean.append(b)
+
+        if len(clean) < 40 or (clean[-1][1] - clean[0][1]) < h * 0.65:
+            return []
+        return clean
+
+    def detect_500001_half_quad(self, image, is_id=True):
+        """
+        Detecta los 4 vértices canónicos de una mitad del Formato 500001 (Identificación o Respuestas)
+        usando su *timing track* lateral (45 barras) y los anclajes superior (Bar #10) e inferior
+        (Bar #44) de la columna litográfica central.
+        Retorna np.ndarray (4, 2) [TL, TR, BR, BL] si coincide con orientación derecha (0°), o None.
+        """
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+        h, w = gray.shape[:2]
+        bars = self.find_500001_timing_track(gray, side="left" if is_id else "right")
+        if len(bars) < 40:
+            return None
+
+        b0 = np.array([bars[0][0], bars[0][1]], dtype=np.float32)
+        b44 = np.array([bars[-1][0], bars[-1][1]], dtype=np.float32)
+        track_h = float(b44[1] - b0[1])
+        if track_h < h * 0.65:
+            return None
+
+        # Bar #10 está a 10/44 del recorrido vertical desde b0 hasta b44
+        b10_idx = min(10, len(bars) - 1) if len(bars) >= 44 else int(round((10.0 / 44.0) * (len(bars) - 1)))
+        b10 = np.array([bars[b10_idx][0], bars[b10_idx][1]], dtype=np.float32)
+
+        # Banda horizontal esperada para la columna externa de anclaje litográfico (independiente del ancho del escáner)
+        if is_id:
+            ax0 = int(np.clip(b0[0] + track_h * 0.40, 0, w - 1))
+            ax1 = int(np.clip(b0[0] + track_h * 0.60, 0, w))
+        else:
+            ax0 = int(np.clip(b0[0] - track_h * 1.02, 0, w - 1))
+            ax1 = int(np.clip(b0[0] - track_h * 0.78, 0, w))
+
+        if ax1 - ax0 < 20:
+            return None
+
+        roi = gray[:, ax0:ax1]
+        _, bw = cv2.threshold(roi, 148, 255, cv2.THRESH_BINARY_INV)
+        cnts, _ = cv2.findContours(bw, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        sqs = []
+        for c in cnts:
+            x, y, bw_c, bh_c = cv2.boundingRect(c)
+            ar = cv2.contourArea(c)
+            if (
+                0.65 <= bw_c / max(bh_c, 1) <= 1.45
+                and track_h * 0.009 <= bh_c <= track_h * 0.032
+                and ar > bw_c * bh_c * 0.50
+            ):
+                sqs.append((x + ax0 + bw_c / 2.0, y + bh_c / 2.0))
+
+        if len(sqs) < 4:
+            return None
+
+        clusters = []
+        col_tol = max(14.0, track_h * 0.012)
+        for sx, sy in sorted(sqs, key=lambda p: p[0]):
+            if not clusters or abs(sx - clusters[-1][0][0]) > col_tol:
+                clusters.append([(sx, sy)])
+            else:
+                clusters[-1].append((sx, sy))
+
+        valid_cols = []
+        for cl in clusters:
+            ys = [p[1] for p in cl]
+            if len(cl) >= 4 and (max(ys) - min(ys)) > track_h * 0.60:
+                valid_cols.append((float(np.mean([p[0] for p in cl])), float(min(ys)), float(max(ys))))
+
+        if not valid_cols:
+            return None
+
+        # Columna externa de anclaje: la más cercana al corte (max X para ID, min X para Respuestas)
+        valid_cols.sort(key=lambda t: t[0], reverse=is_id)
+        ax, ay_top, ay_bot = valid_cols[0]
+
+        # Verificación estricta de orientación 0° (cabeza arriba):
+        # El tope de la tira debe alinearse con Bar #10 y el fondo con Bar #44 (nunca invertido 180°)
+        if abs(ay_top - float(b10[1])) > track_h * 0.08 or abs(ay_bot - float(b44[1])) > track_h * 0.08:
+            return None
+
+        a_top = np.array([ax, ay_top], dtype=np.float32)
+        a_bot = np.array([ax, ay_bot], dtype=np.float32)
+        a_bar0 = a_top + (b0 - b10)
+
+        if is_id:
+            return np.array([b0, a_bar0, a_bot, b44], dtype=np.float32)
+        return np.array([a_bar0, b0, b44, a_bot], dtype=np.float32)
+
+    def align_500001_half(self, image, is_id=True, src_pts=None):
+        """Alinea una mitad del Formato 500001 a 800x1500 (ID) o 1500x1500 (Respuestas) con margen interno."""
+        pts = src_pts if src_pts is not None else self.detect_500001_half_quad(image, is_id=is_id)
+        if pts is None:
+            return None, None
+        out_w, out_h = (800, 1500) if is_id else (1500, 1500)
+        inset = (self.template_500001 or {}).get("align_inset_px", {"x": 20, "y": 15})
+        mx, my = int(inset.get("x", 20)), int(inset.get("y", 15))
+        dst = np.array(
+            [[mx, my], [out_w - 1 - mx, my], [out_w - 1 - mx, out_h - 1 - my], [mx, out_h - 1 - my]],
+            dtype=np.float32,
+        )
+        M = cv2.getPerspectiveTransform(pts.astype(np.float32), dst)
+        warped = cv2.warpPerspective(image, M, (out_w, out_h))
+        return warped, M
+
+    def read_500001_litho_strip(self, aligned_img, section_name="identification"):
+        """
+        Lee la huella binaria litográfica gemela (70 posiciones = 35 filas x 2 columnas)
+        en canal Rojo (descarta el texto salmón 'NO ESCRIBA EN ESTA ÁREA') y retorna
+        (sync_int, sheet_code) para conciliación y detección antifraude.
+        """
+        tpl = self._get_template_for_format("500001")
+        litho_bits = tpl["sections"][section_name].get("litho_bits", [])
+        if not litho_bits:
+            return None, None
+
+        norm_red = self._normalize_for_omr(aligned_img, use_red_channel=True)
+        h, w = norm_red.shape
+        r = max(5, int(min(w, h) * 0.0085))
+        bits = []
+        ones_count = 0
+        for b in litho_bits:
+            px_x = int(np.clip(round(b["norm_x"] * w), 0, w - 1))
+            px_y = int(np.clip(round((1.0 - b["norm_y"]) * h), 0, h - 1))
+            x0, x1 = max(0, px_x - r), min(w, px_x + r + 1)
+            y0, y1 = max(0, px_y - r), min(h, px_y + r + 1)
+            patch = norm_red[y0:y1, x0:x1]
+            is_on = (float(np.mean(patch < 155)) > 0.40) if patch.size > 0 else False
+            bits.append("1" if is_on else "0")
+            if is_on:
+                ones_count += 1
+
+        if ones_count < 4:
+            return None, None
+
+        bit_str = "".join(bits)
+        sync_int = int(hashlib.sha256(bit_str.encode("ascii")).hexdigest()[:8], 16) & 0x7FFFFFFF
+        return sync_int, f"OMR5000-{sync_int:08X}"
+
     def read_sync_strip(self, aligned_img, section_name="identification"):
         """
         Lee la tira binaria óptica (16 bits) a lo largo del horizonte de corte.
@@ -364,41 +571,49 @@ class OMREngine:
         ).astype(np.int32)
         return sm_dx, sm_dy
 
-    def read_answers_section(self, aligned_img):
+    def read_answers_section(self, aligned_img, sheet_format="standard"):
         """
-        Lee las respuestas desde una sección de respuestas alineada ortogonalmente
-        aplicando micro-centrado por bloque/fila sobre los anillos impresos y muestreo
-        de intensidad continua normalizada (P60) para estabilidad entre pasadas de escáner.
+        Lee las respuestas desde una sección de respuestas alineada ortogonalmente.
+        - Formato 'standard': micro-centrado por bloque/fila + P60 sobre escala de grises normalizada.
+        - Formato '500001': extracción por canal Rojo (*color dropout* salmón) + P60 sobre Q01..Q80.
         """
-        norm_gray = self._normalize_for_omr(aligned_img)
-        answers_cfg = self.template["sections"]["answers"]
+        is_500001 = (sheet_format == "500001" and self.template_500001 is not None)
+        tpl = self._get_template_for_format(sheet_format)
+        norm_gray = self._normalize_for_omr(aligned_img, use_red_channel=is_500001)
+        answers_cfg = tpl["sections"]["answers"]
         h, w = norm_gray.shape
-        r = max(6, int(w * 0.0095))
+        r = max(6, int(w * (0.0070 if is_500001 else 0.0095)))
         
         # 1. Leer Tema del Examen (P, Q, R, S, T, U) si está presente
         detected_theme = "SIN_TEMA"
         if "theme_bubbles" in answers_cfg:
             theme_scores = []
+            t_pct = 60 if is_500001 else 65
+            t_thr = 0.12 if is_500001 else 0.10
             for tb in answers_cfg["theme_bubbles"]:
-                px_x = int(tb["norm_x"] * w)
-                px_y = int((1.0 - tb["norm_y"]) * h)
-                fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
+                px_x = int(round(tb["norm_x"] * w))
+                px_y = int(round((1.0 - tb["norm_y"]) * h))
+                fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=t_pct)
                 theme_scores.append((tb["theme"], fill_score))
                 
             theme_scores_sorted = sorted(theme_scores, key=lambda x: x[1], reverse=True)
             t1_name, t1_val = theme_scores_sorted[0]
             _, t2_val = theme_scores_sorted[1]
-            if t1_val >= 0.10:
-                if (t2_val >= 0.10 and t2_val >= t1_val * 0.45) or (t1_val - t2_val) < 0.05:
+            if t1_val >= t_thr:
+                if (t2_val >= t_thr and t2_val >= t1_val * 0.45) or (t1_val - t2_val) < 0.05:
                     detected_theme = "MULTIPLE_THEME"
                 else:
                     detected_theme = t1_name
             else:
                 detected_theme = "SIN_TEMA"
                 
-        # 2. Micro-centrar burbujas por bloque/fila y leer Preguntas
+        # 2. Leer Preguntas (micro-centrado por anillos solo en formato estándar impreso en negro)
         bubbles = answers_cfg["bubbles"]
-        sm_dx, sm_dy = self._estimate_answers_micro_shifts(aligned_img, bubbles)
+        if is_500001:
+            sm_dx = np.zeros((4, 20), dtype=np.int32)
+            sm_dy = np.zeros((4, 20), dtype=np.int32)
+        else:
+            sm_dx, sm_dy = self._estimate_answers_micro_shifts(aligned_img, bubbles)
         questions = {}
         
         for b in bubbles:
@@ -406,10 +621,13 @@ class OMREngine:
             if q not in questions:
                 questions[q] = []
 
-            dx = int(sm_dx[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
-            dy = int(sm_dy[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
-            px_x = int(np.clip(int(b["norm_x"] * w) + dx, 0, w - 1))
-            px_y = int(np.clip(int((1.0 - b["norm_y"]) * h) + dy, 0, h - 1))
+            if is_500001:
+                dx, dy = 0, 0
+            else:
+                dx = int(sm_dx[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
+                dy = int(sm_dy[(q - 1) // 20, (q - 1) % 20]) if 1 <= q <= 80 else 0
+            px_x = int(np.clip(int(round(b["norm_x"] * w)) + dx, 0, w - 1))
+            px_y = int(np.clip(int(round((1.0 - b["norm_y"]) * h)) + dy, 0, h - 1))
             fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=60)
             questions[q].append({
                 "option": b["option"],
@@ -417,6 +635,7 @@ class OMREngine:
             })
             
         results = {"_THEME_": detected_theme}
+        ans_thr = 0.12 if is_500001 else 0.115
             
         for q, opts in sorted(questions.items()):
             opts_sorted = sorted(opts, key=lambda x: x["score"], reverse=True)
@@ -425,8 +644,8 @@ class OMREngine:
             t1_val = top1["score"]
             t2_val = top2["score"]
             
-            if t1_val >= 0.115:
-                if (t2_val >= 0.115 and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05:
+            if t1_val >= ans_thr:
+                if (t2_val >= ans_thr and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05:
                     results[f"Q{q:02d}"] = "MULTIPLE_MARK"
                 else:
                     results[f"Q{q:02d}"] = top1["option"]
@@ -435,7 +654,7 @@ class OMREngine:
                 
         return results
                 
-    def generate_audit_overlay(self, aligned_img, student_answers, target_key):
+    def generate_audit_overlay(self, aligned_img, student_answers, target_key, sheet_format="standard"):
         """
         Genera una imagen para auditoría visual docente:
           - Dibuja un círculo VERDE sobre la opción marcada correcta.
@@ -449,19 +668,28 @@ class OMREngine:
             overlay = aligned_img.copy()
             
         h, w = overlay.shape[:2]
-        answers_cfg = self.template["sections"]["answers"]
-        r = int(w * 0.010)
-        sm_dx, sm_dy = self._estimate_answers_micro_shifts(overlay, answers_cfg["bubbles"])
+        is_500001 = (sheet_format == "500001" and self.template_500001 is not None)
+        tpl = self._get_template_for_format(sheet_format)
+        answers_cfg = tpl["sections"]["answers"]
+        r = int(w * (0.0072 if is_500001 else 0.010))
+        if is_500001:
+            sm_dx = np.zeros((4, 20), dtype=np.int32)
+            sm_dy = np.zeros((4, 20), dtype=np.int32)
+        else:
+            sm_dx, sm_dy = self._estimate_answers_micro_shifts(overlay, answers_cfg["bubbles"])
         
         for b in answers_cfg["bubbles"]:
             q_num = b["question"]
             opt = b["option"]
             q_key = f"Q{q_num:02d}"
             
-            dx = int(sm_dx[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
-            dy = int(sm_dy[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
-            px_x = int(np.clip(int(b["norm_x"] * w) + dx, 0, w - 1))
-            px_y = int(np.clip(int((1.0 - b["norm_y"]) * h) + dy, 0, h - 1))
+            if is_500001:
+                dx, dy = 0, 0
+            else:
+                dx = int(sm_dx[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
+                dy = int(sm_dy[(q_num - 1) // 20, (q_num - 1) % 20]) if 1 <= q_num <= 80 else 0
+            px_x = int(np.clip(int(round(b["norm_x"] * w)) + dx, 0, w - 1))
+            px_y = int(np.clip(int(round((1.0 - b["norm_y"]) * h)) + dy, 0, h - 1))
             
             marked = student_answers.get(q_key)
             correct_opt = target_key.get(q_key)
@@ -482,24 +710,28 @@ class OMREngine:
                 
         return overlay
 
-    def read_identification_section(self, aligned_img):
+    def read_identification_section(self, aligned_img, sheet_format="standard"):
         """
         Lee el DNI / código de estudiante desde la sección de identificación alineada
-        usando intensidad continua normalizada (P65) de alta sensibilidad y cero falsos positivos.
+        usando intensidad continua normalizada (P65 en estándar, P60 canal Rojo en 500001).
         """
-        norm_gray = self._normalize_for_omr(aligned_img)
-        id_cfg = self.template["sections"]["identification"]
+        is_500001 = (sheet_format == "500001" and self.template_500001 is not None)
+        tpl = self._get_template_for_format(sheet_format)
+        norm_gray = self._normalize_for_omr(aligned_img, use_red_channel=is_500001)
+        id_cfg = tpl["sections"]["identification"]
         bubbles = id_cfg["bubbles"]
         
         digits = {i: [] for i in range(id_cfg["num_digits"])}
         h, w = norm_gray.shape
-        r = max(6, int(w * 0.017))
+        r = max(6, int(w * (0.014 if is_500001 else 0.017)))
+        pct = 60 if is_500001 else 65
+        thr = 0.14 if is_500001 else 0.11
         
         for b in bubbles:
             col = b["digit_index"]
-            px_x = int(b["norm_x"] * w)
-            px_y = int((1.0 - b["norm_y"]) * h)
-            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=65)
+            px_x = int(round(b["norm_x"] * w))
+            px_y = int(round((1.0 - b["norm_y"]) * h))
+            fill_score = self._sample_circular_darkness(norm_gray, px_x, px_y, r, percentile=pct)
             
             digits[col].append({
                 "value": b["value"],
@@ -512,9 +744,9 @@ class OMREngine:
             t1_val = values_sorted[0]["score"]
             t2_val = values_sorted[1]["score"]
             
-            # Burbuja vacía ~0.00-0.015; lápiz tenue >=0.11 (20x vacía); doble marca si t2>=0.11 y >=50% de t1
-            is_double = (t2_val >= 0.11 and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05
-            if t1_val >= 0.11 and not is_double:
+            # Burbuja vacía ~0.00-0.015; lápiz tenue >=thr; doble marca si t2>=thr y >=50% de t1
+            is_double = (t2_val >= thr and t2_val >= t1_val * 0.50) or (t1_val - t2_val) < 0.05
+            if t1_val >= thr and not is_double:
                 student_id += str(values_sorted[0]["value"])
             else:
                 student_id += "?" # Dígito dudoso, doble marca o vacío
